@@ -29,7 +29,7 @@ interface PaneProps {
   readonly picture: Picture | null;
 }
 
-function Pane({ title, layers, screen, picture }: PaneProps) {
+export function Pane({ title, layers, screen, picture }: PaneProps) {
   const leds = layers[0]?.leds ?? [];
   return (
     <figure className="flex min-w-0 flex-1 flex-col bg-ground">

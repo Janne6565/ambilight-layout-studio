@@ -1,8 +1,11 @@
 import { type DragEvent, useState } from "react";
 import { Shell } from "@/app/Shell";
+import type { Layout } from "@/domain/types";
+import { ActivateDialog } from "@/features/device/ActivateDialog";
+import { BackupsDialog } from "@/features/device/BackupsDialog";
+import { StateBadge } from "@/features/device/DeviceSection";
 import { RunBar } from "@/features/shared/RunBar";
 import { Button } from "@/ui/Button";
-import { Badge } from "@/ui/Section";
 import { Segmented } from "@/ui/Segmented";
 import { CheckPanel, StatsPanel } from "./CheckPanel";
 import { CompareView } from "./CompareView";
@@ -52,7 +55,14 @@ function Workbench({ editor }: { readonly editor: Editor }) {
   );
 }
 
-function LeftPanel({ editor }: { readonly editor: Editor }) {
+interface LeftPanelProps {
+  readonly editor: Editor;
+  readonly onActivate: (layout: Layout) => void;
+  readonly onBackups: () => void;
+}
+
+function LeftPanel(props: LeftPanelProps) {
+  const { editor } = props;
   const [tab, setTab] = useState<"generator" | "library">("generator");
   const options = [
     { value: "generator", text: "Generator" },
@@ -63,20 +73,32 @@ function LeftPanel({ editor }: { readonly editor: Editor }) {
       <div className="border-line border-b px-4 py-3">
         <Segmented label="Bereich" options={options} value={tab} onChange={setTab} />
       </div>
-      {tab === "generator" ? <GeneratorPanel editor={editor} /> : <LibraryPanel editor={editor} />}
+      {tab === "generator" ? <GeneratorPanel editor={editor} /> : <LibraryPanel {...props} />}
     </>
   );
 }
 
 export function EditorPage() {
   const editor = useEditorLogic();
-  const [dialog, setDialog] = useState<"import" | "export" | null>(null);
+  const [dialog, setDialog] = useState<"import" | "export" | "backups" | null>(null);
+  const [activating, setActivating] = useState<Layout | null>(null);
   const [comparing, setComparing] = useState(false);
-  const { layout, layoutDraft, layoutDirty, layouts, workspace, saving } = editor;
+  const { layout, layoutDraft, layoutDirty, layouts, device, saving } = editor;
   const close = () => setDialog(null);
+  const activate = (item: Layout) => {
+    device.activate.reset();
+    setActivating(item);
+  };
+  // For the open layout, what is on screen counts and not the last saved state.
+  const activateFromList = (item: Layout) => activate(item.id === layout.id ? layout : item);
+  const showBackups = () => {
+    device.restore.reset();
+    setActivating(null);
+    setDialog("backups");
+  };
   const status = (
     <>
-      {workspace.activeLayoutId === layout.id && <Badge solid>Aktiv</Badge>}
+      <StateBadge state={device.stateOf(layout.id, editor.leds)} />
       <span className="whitespace-nowrap">{layoutDirty ? "Nicht gespeichert" : "Gespeichert"}</span>
     </>
   );
@@ -87,13 +109,16 @@ export function EditorPage() {
       </Button>
       <Button onClick={() => setDialog("import")}>Importieren</Button>
       <Button onClick={() => setDialog("export")}>Exportieren</Button>
+      <Button loading={saving} disabled={!layoutDirty || !layout.name.trim()} onClick={() => void editor.save()}>
+        Speichern
+      </Button>
       <Button
         variant="primary"
-        loading={saving}
-        disabled={!layoutDirty || !layout.name.trim()}
-        onClick={() => void editor.save()}
+        disabled={saving || !layout.name.trim()}
+        title="Zeigt zuerst den Vergleich mit dem laufenden Layout"
+        onClick={() => activate(layout)}
       >
-        Speichern
+        Aktiv setzen
       </Button>
     </>
   );
@@ -105,7 +130,7 @@ export function EditorPage() {
       status={status}
       history={layoutDraft}
       actions={actions}
-      left={<LeftPanel editor={editor} />}
+      left={<LeftPanel editor={editor} onActivate={activateFromList} onBackups={showBackups} />}
       right={
         <>
           <SelectionPanel editor={editor} />
@@ -116,6 +141,15 @@ export function EditorPage() {
     >
       {comparing ? <CompareView editor={editor} /> : <Workbench editor={editor} />}
       {dialog === "import" && <ImportDialog editor={editor} onClose={close} />}
+      {dialog === "backups" && <BackupsDialog device={device} onClose={close} />}
+      {activating && (
+        <ActivateDialog
+          editor={editor}
+          layout={activating}
+          onClose={() => setActivating(null)}
+          onBackups={showBackups}
+        />
+      )}
       {dialog === "export" && (
         <ExportDialog name={layout.name} leds={editor.leds} checks={editor.checks} onClose={close} />
       )}

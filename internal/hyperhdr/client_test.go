@@ -5,12 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -29,9 +31,19 @@ type fakeHyperHDR struct {
 	streaming   atomic.Int32
 	connections atomic.Int32
 	attempts    atomic.Int32
+	refuse      atomic.Bool
+	resets      atomic.Bool
+	mu          sync.Mutex
+	config      map[string]json.RawMessage
 }
 
 func (f *fakeHyperHDR) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		_ = json.NewEncoder(w).Encode(map[string]any{"success": true, "info": map[string]any{"leds": f.config["leds"]}})
+		return
+	}
 	conn, err := websocket.Accept(w, r, nil)
 	if err != nil {
 		return
@@ -51,6 +63,7 @@ func (f *fakeHyperHDR) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		var m struct {
 			Subcommand, Password, Token string
 			Tan                         int
+			Config                      map[string]json.RawMessage
 		}
 		_ = json.Unmarshal(data, &m)
 		answer := map[string]any{"tan": m.Tan, "success": true}
@@ -81,6 +94,21 @@ func (f *fakeHyperHDR) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		case "imagestream-stop":
 			stop()
+		case "getconfig":
+			answer["success"] = admin
+			f.mu.Lock()
+			answer["info"] = maps.Clone(f.config)
+			f.mu.Unlock()
+		case "setconfig":
+			answer["success"] = admin && !f.refuse.Load()
+			if answer["success"] == true {
+				f.mu.Lock()
+				f.config = m.Config
+				if f.resets.Load() {
+					f.config["device"] = json.RawMessage(`{"type":"file"}`)
+				}
+				f.mu.Unlock()
+			}
 		}
 		body, _ := json.Marshal(answer)
 		if conn.Write(ctx, websocket.MessageText, body) != nil {
@@ -91,7 +119,11 @@ func (f *fakeHyperHDR) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func start(t *testing.T) (*fakeHyperHDR, *Client) {
 	t.Helper()
-	fake := &fakeHyperHDR{}
+	fake := &fakeHyperHDR{config: map[string]json.RawMessage{
+		"leds":           json.RawMessage(`[{"hmin":0,"hmax":1,"vmin":0,"vmax":0.08,"group":0,"name":"old"}]`),
+		"device":         json.RawMessage(`{"type":"wled","brightness":1.0}`),
+		"videoDetection": json.RawMessage(`{}`),
+	}}
 	fake.signal.Store(true)
 	server := httptest.NewServer(fake)
 	t.Cleanup(server.Close)

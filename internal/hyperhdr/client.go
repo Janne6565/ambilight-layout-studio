@@ -1,4 +1,5 @@
-// Package hyperhdr talks to HyperHDR's JSON API over a WebSocket. It only reads.
+// Package hyperhdr talks to HyperHDR's JSON API over a WebSocket. The only thing it ever
+// writes is the LED layout.
 package hyperhdr
 
 import (
@@ -47,9 +48,10 @@ var (
 
 var jpegMagic = []byte{0xff, 0xd8}
 
-// Client fetches pictures from one HyperHDR.
+// Client talks to one HyperHDR.
 type Client struct {
 	url       string
+	rpcURL    string
 	tokenPath string
 
 	mu      sync.Mutex
@@ -65,17 +67,15 @@ func New(base *url.URL, dataDir string) *Client {
 	address := *base
 	address.Scheme = map[string]string{"http": "ws", "https": "wss"}[base.Scheme]
 	address.Path = "/"
-	return &Client{url: address.String(), tokenPath: filepath.Join(dataDir, tokenFile)}
+	return &Client{url: address.String(), rpcURL: base.JoinPath("json-rpc").String(), tokenPath: filepath.Join(dataDir, tokenFile)}
 }
 
 type reply struct {
-	Command string `json:"command"`
-	Tan     int    `json:"tan"`
-	Success bool   `json:"success"`
-	Error   string `json:"error"`
-	Info    struct {
-		Token string `json:"token"`
-	} `json:"info"`
+	Command string          `json:"command"`
+	Tan     int             `json:"tan"`
+	Success bool            `json:"success"`
+	Error   string          `json:"error"`
+	Info    json.RawMessage `json:"info"`
 }
 
 // Login exchanges the password for a token and stores only the token. It tries exactly once, because
@@ -94,13 +94,16 @@ func (c *Client) Login(ctx context.Context, password string) error {
 	if err != nil {
 		return err
 	}
-	if !answer.Success || answer.Info.Token == "" {
+	var info struct {
+		Token string `json:"token"`
+	}
+	if !answer.Success || json.Unmarshal(answer.Info, &info) != nil || info.Token == "" {
 		if strings.Contains(answer.Error, "Too many") {
 			return ErrBlocked
 		}
 		return ErrPassword
 	}
-	return store.WriteFileAtomic(c.tokenPath, []byte(answer.Info.Token))
+	return store.WriteFileAtomic(c.tokenPath, []byte(info.Token))
 }
 
 // Frame returns the current picture as JPEG.

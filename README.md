@@ -13,9 +13,13 @@ to HyperHDR on a Raspberry Pi and is meant for one person in a home network. The
 The live picture needs the HyperHDR administrator password once. The studio stores only the token it gets in return and
 fetches about two single pictures per second, only while somebody looks at them.
 
-Apart from that picture the studio does not talk to HyperHDR or WLED yet, and it never writes to them. Layouts travel as
-JSON through the export dialog. Reading, backing up and activating layouts directly is the next step, followed by a
-comparison with WLED.
+"Aktiv setzen" puts a layout on HyperHDR. The studio reads the complete configuration, backs it up, replaces only the
+layout and reads the result back. HyperHDR reloads the layout without a restart. Backups are in `backups/` in the data
+directory, readable only by the service user, because they contain the whole HyperHDR configuration. The last 50 and
+the very first one are kept, and only their layout is ever restored.
+
+Nothing is written to HyperHDR without a click on "Aktiv setzen" or "Wiederherstellen". Reload open tabs of the HyperHDR
+web interface afterwards, otherwise their next save brings the old layout back. The studio does not talk to WLED yet.
 
 ## Install on a Raspberry Pi (64 bit)
 

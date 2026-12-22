@@ -33,6 +33,12 @@ function useImportLogic({ editor, onClose }: ImportDialogProps) {
     setText(await file.text());
     setName(file.name.replace(/\.[^.]+$/, ""));
   };
+  const loadFromDevice = async () => {
+    const { data, error } = await editor.device.status.refetch();
+    if (error || !data) return toast(error?.message ?? "HyperHDR ist nicht erreichbar.");
+    setText(JSON.stringify(data.leds, null, 1));
+    setName("Aus HyperHDR");
+  };
   const importHere = async () => {
     const layout = zones && importIntoSetup(setup, zones, name.trim());
     if (!layout) return;
@@ -64,6 +70,7 @@ function useImportLogic({ editor, onClose }: ImportDialogProps) {
     fits,
     sameCount,
     loadFile,
+    loadFromDevice,
     importHere,
     importWithSetup,
     count: zones?.length ?? 0,
@@ -87,6 +94,9 @@ export function ImportDialog(props: ImportDialogProps) {
         />
       </Label>
       <div className="flex flex-wrap items-end gap-2">
+        <Button loading={editor.device.status.isFetching} onClick={() => void logic.loadFromDevice()}>
+          Aus HyperHDR laden
+        </Button>
         <FileButton accept=".json,.txt,application/json" onPick={(file) => void logic.loadFile(file)}>
           Datei wählen
         </FileButton>

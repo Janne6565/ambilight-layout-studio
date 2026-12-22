@@ -1,4 +1,5 @@
-import type { Workspace } from "@/domain/types";
+import { exportLayout } from "@/domain/exchange";
+import type { Led, Workspace } from "@/domain/types";
 import { createWorkspace } from "@/domain/workspace";
 
 export interface Session {
@@ -46,19 +47,37 @@ export async function getWorkspace(): Promise<Workspace> {
   return workspace.version === 0 ? createWorkspace() : workspace;
 }
 
-export const putWorkspace = (workspace: Workspace) =>
-  request<Workspace>("/api/workspace", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(workspace),
-  });
+const sendJson = <T>(method: "PUT" | "POST", path: string, body: unknown) =>
+  request<T>(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+export const putWorkspace = (workspace: Workspace) => sendJson<Workspace>("PUT", "/api/workspace", workspace);
 
 /** HyperHDR's current picture as JPEG. */
 export const getLiveFrame = async (signal: AbortSignal) => (await send("/api/hyperhdr/frame", { signal })).blob();
 
-export const loginToHyperHdr = (password: string) =>
-  request<void>("/api/hyperhdr/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password }),
-  });
+export const loginToHyperHdr = (password: string) => sendJson<void>("POST", "/api/hyperhdr/login", { password });
+
+export interface HyperHdrStatus {
+  /** The running layout in HyperHDR's format. */
+  readonly leds: unknown;
+  readonly loggedIn: boolean;
+}
+
+export interface Backup {
+  readonly id: string;
+  readonly createdAt: string;
+  readonly name: string;
+  readonly count: number;
+}
+
+export const getHyperHdrStatus = () => request<HyperHdrStatus>("/api/hyperhdr/status");
+
+/** Changes HyperHDR. `previous` names the running layout in the backup that is made first. */
+export const activateLayout = (leds: readonly Led[], previous: string) =>
+  sendJson<void>("PUT", "/api/hyperhdr/layout", { leds: JSON.parse(exportLayout(leds)), previous });
+
+export const getBackups = () => request<Backup[]>("/api/hyperhdr/backups");
+
+/** Changes HyperHDR, after another backup. */
+export const restoreBackup = (id: string, previous: string) =>
+  sendJson<void>("POST", `/api/hyperhdr/backups/${id}/restore`, { previous });

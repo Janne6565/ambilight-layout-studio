@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkLayout, coverage } from "./checks";
 import { detectSides, importAsNewSetup, importIntoSetup, matchesSetup } from "./detect";
-import { exportLayout, parseLayout } from "./exchange";
+import { countDifferences, exportLayout, parseLayout, sameZones } from "./exchange";
 import hyperhdr from "./fixtures-hyperhdr-142.json";
 import { compileLayout, createLayout, updateSampling } from "./layout";
 import { applyRebuild, describeChanges, setManualZones } from "./rebuild";
@@ -260,5 +260,18 @@ describe("rebuild", () => {
     if (!archive || !copy) throw new Error("no archive");
     expect(compileLayout(archive, copy)[0]).toMatchObject({ hmin: hyperhdr[0]?.hmin });
     expect(next.layouts.find((layout) => layout.id === id)?.imported).toEqual({});
+  });
+});
+
+describe("comparing with the running layout", () => {
+  it("ignores rounding, but sees moved and switched-off LEDs", () => {
+    const zones = importReal();
+    const nudge = (delta: number) => zones.map((zone, i) => (i === 3 ? { ...zone, hmin: zone.hmin + delta } : zone));
+    expect(sameZones(zones, nudge(1e-9))).toBe(true);
+    expect(countDifferences(zones, nudge(0.001))).toBe(1);
+    expect(
+      countDifferences(zones, [...zones.slice(0, -1), { ...zones[141], disabled: true } as (typeof zones)[0]]),
+    ).toBe(1);
+    expect(sameZones(zones, zones.slice(1))).toBe(false);
   });
 });

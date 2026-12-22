@@ -6,6 +6,7 @@ import { newId, uniqueName } from "@/domain/format";
 import { compileLayout } from "@/domain/layout";
 import { setManualZones } from "@/domain/rebuild";
 import type { Layout, Led, Zone } from "@/domain/types";
+import { useDevice } from "@/features/device/useDevice";
 import type { Run } from "@/features/shared/StripParts";
 import { averageColor } from "./picture";
 import { usePicture } from "./usePicture";
@@ -38,6 +39,7 @@ function useViewOptions() {
 export function useEditorLogic() {
   const studio = useStudio();
   const toast = useToast();
+  const device = useDevice();
   const { setup, workspace, layoutDraft, layouts } = studio;
   const layout = layoutDraft.value;
   const view = useViewOptions();
@@ -83,7 +85,7 @@ export function useEditorLogic() {
     const stored = known
       ? workspace.layouts.map((item) => (item.id === next.id ? next : item))
       : [...workspace.layouts, next];
-    await studio.save({ ...workspace, layouts: stored }, "Layout gespeichert.");
+    await studio.save({ ...workspace, layouts: stored }, "Im Studio gespeichert.");
   };
   const saveCopy = () => add({ ...layout, id: newId("l"), name: `${layout.name} Kopie` }, "Als Kopie gespeichert.");
   const remove = async (id: string) => {
@@ -93,14 +95,11 @@ export function useEditorLogic() {
     if (!next || !(await studio.save({ ...workspace, layouts: rest, activeLayoutId }, "Layout gelöscht."))) return;
     if (layout.id === id) open(next);
   };
-  const markActive = async (id: string) => {
-    const message = "Als aktiv markiert. An HyperHDR hat sich nichts geändert.";
-    await studio.save({ ...workspace, activeLayoutId: id }, message);
-  };
   const setWledCount = (wledCount: number | null) => void studio.save({ ...workspace, wledCount });
 
   return {
     ...studio,
+    device,
     layout,
     view,
     picture,
@@ -121,7 +120,6 @@ export function useEditorLogic() {
     save,
     saveCopy,
     remove,
-    markActive,
     setWledCount,
     toast,
   };

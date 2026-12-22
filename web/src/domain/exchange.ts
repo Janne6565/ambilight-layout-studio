@@ -84,6 +84,20 @@ export function parseLayout(text: string): ParseResult {
   return { ok: true, zones, notes };
 }
 
+/** Differences below this are rounding and invisible in the picture. */
+const SAME_VALUE = 1e-6;
+
+/** LEDs that read another zone than before. Both lists need the same length. */
+export const countDifferences = (a: readonly Zone[], b: readonly Zone[]) =>
+  a.filter((zone, index) => {
+    const other = b[index];
+    if (!other || (zone.disabled ?? false) !== (other.disabled ?? false)) return true;
+    return ZONE_KEYS.some((key) => Math.abs(zone[key] - other[key]) > SAME_VALUE);
+  }).length;
+
+export const sameZones = (a: readonly Zone[], b: readonly Zone[]) =>
+  a.length === b.length && countDifferences(a, b) === 0;
+
 /** HyperHDR's LED array, one LED per line. */
 export function exportLayout(leds: readonly Led[]): string {
   const lines = leds.map((led) => {
