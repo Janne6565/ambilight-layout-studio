@@ -1,0 +1,6 @@
+{
+  "files": { "includes": ["src/**", "*.ts", "*.json", "!src/domain/fixtures-*.json"] },
+  "formatter": { "indentStyle": "space", "lineWidth": 120 },
+  "linter": { "rules": { "suspicious": { "noArrayIndexKey": "off" } } },
+  "css": { "parser": { "tailwindDirectives": true } }
+}

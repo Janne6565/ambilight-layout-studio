@@ -1,0 +1,140 @@
+import { useMemo, useState } from "react";
+import { importAsNewSetup, importIntoSetup, matchesSetup } from "@/domain/detect";
+import { parseLayout } from "@/domain/exchange";
+import { formatNumber, leds, uniqueName } from "@/domain/format";
+import { directionText } from "@/domain/geometry";
+import { totalLeds } from "@/domain/setup";
+import { cn } from "@/lib/cn";
+import { Button } from "@/ui/Button";
+import { Dialog } from "@/ui/Dialog";
+import { inputClass, Label, TextField } from "@/ui/Field";
+import { FileButton } from "@/ui/FileButton";
+import { Hint, Notice } from "@/ui/Section";
+import type { Editor } from "./useEditorLogic";
+
+interface ImportDialogProps {
+  readonly editor: Editor;
+  readonly onClose: () => void;
+}
+
+const PLACEHOLDER = '[{ "hmin": 0.88, "hmax": 0.9, "vmin": 0.92, "vmax": 1, "group": 0 }, …]';
+
+function useImportLogic({ editor, onClose }: ImportDialogProps) {
+  const { setup, workspace, toast } = editor;
+  const [text, setText] = useState("");
+  const [name, setName] = useState("Import");
+  const parsed = useMemo(() => (text.trim() ? parseLayout(text) : null), [text]);
+  const zones = parsed?.ok ? parsed.zones : null;
+  const fits = useMemo(() => zones !== null && matchesSetup(setup, zones), [setup, zones]);
+  const detected = useMemo(() => (zones ? importAsNewSetup(setup, zones, "Import") : null), [setup, zones]);
+  const sameCount = zones?.length === totalLeds(setup);
+
+  const loadFile = async (file: File) => {
+    setText(await file.text());
+    setName(file.name.replace(/\.[^.]+$/, ""));
+  };
+  const importHere = async () => {
+    const layout = zones && importIntoSetup(setup, zones, name.trim());
+    if (!layout) return;
+    await editor.add(layout, "Layout importiert.");
+    onClose();
+  };
+  const importWithSetup = async () => {
+    if (!zones) return;
+    if (editor.layoutDirty || editor.setupDirty) {
+      return toast("Speichere oder verwirf zuerst deine offenen Änderungen, denn der Aufbau wechselt.");
+    }
+    const names = workspace.setups.map((item) => item.name);
+    const created = importAsNewSetup(setup, zones, name.trim());
+    const next = {
+      ...workspace,
+      currentSetupId: created.setup.id,
+      setups: [...workspace.setups, { ...created.setup, name: uniqueName(created.setup.name, names) }],
+      layouts: [...workspace.layouts, created.layout],
+    };
+    if (await editor.replace(next, "Layout mit eigenem Aufbau importiert.", created.layout.id)) onClose();
+  };
+  return {
+    text,
+    setText,
+    name,
+    setName,
+    parsed,
+    detected,
+    fits,
+    sameCount,
+    loadFile,
+    importHere,
+    importWithSetup,
+    count: zones?.length ?? 0,
+  };
+}
+
+export function ImportDialog(props: ImportDialogProps) {
+  const { editor, onClose } = props;
+  const logic = useImportLogic(props);
+  const { parsed, detected, fits, sameCount } = logic;
+  const blocked = !parsed?.ok || !logic.name.trim() || editor.saving;
+  return (
+    <Dialog title="Layout importieren" onClose={onClose}>
+      <Label text="JSON aus HyperHDR einfügen">
+        <textarea
+          value={logic.text}
+          onChange={(event) => logic.setText(event.target.value)}
+          placeholder={PLACEHOLDER}
+          spellCheck={false}
+          className={cn(inputClass, "num h-[180px] resize-y p-2.5 text-[12px] pointer-coarse:h-[180px]")}
+        />
+      </Label>
+      <div className="flex flex-wrap items-end gap-2">
+        <FileButton accept=".json,.txt,application/json" onPick={(file) => void logic.loadFile(file)}>
+          Datei wählen
+        </FileButton>
+        <Label text="Name" className="flex-[1_1_200px]">
+          <TextField value={logic.name} onChange={logic.setName} />
+        </Label>
+      </div>
+      {parsed && !parsed.ok && <Notice>{parsed.error}</Notice>}
+      {parsed?.ok && detected && (
+        <div className="flex flex-col gap-1 rounded-[3px] border border-edge bg-ground p-3">
+          <strong className="font-semibold text-white">{leds(logic.count)} erkannt</strong>
+          {detected.setup.segments.map((segment) => (
+            <div key={segment.id}>
+              {segment.name}: {leds(segment.count)}, {directionText(segment.side, segment.reversed)}, etwa{" "}
+              {formatNumber(segment.length, 0)} cm
+            </div>
+          ))}
+          {parsed.notes.map((note) => (
+            <div key={note} className="text-soft">
+              {note}
+            </div>
+          ))}
+        </div>
+      )}
+      {parsed?.ok && !fits && (
+        <Notice>
+          {sameCount
+            ? "Die Seiten oder Laufrichtungen passen nicht zum aktuellen Aufbau. Mit einem eigenen Aufbau stimmt die Darstellung."
+            : `Der aktuelle Aufbau hat ${leds(totalLeds(editor.setup))}. Das Layout braucht deshalb einen eigenen Aufbau.`}
+        </Notice>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant={!parsed?.ok || fits ? "primary" : "default"}
+          disabled={blocked || !sameCount}
+          onClick={() => void logic.importHere()}
+        >
+          In diesen Aufbau importieren
+        </Button>
+        <Button
+          variant={parsed?.ok && !fits ? "primary" : "default"}
+          disabled={blocked}
+          onClick={() => void logic.importWithSetup()}
+        >
+          Mit eigenem Aufbau importieren
+        </Button>
+      </div>
+      <Hint>Die Zahlen werden unverändert übernommen, bis du ein Segment im Generator änderst.</Hint>
+    </Dialog>
+  );
+}

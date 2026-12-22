@@ -1,0 +1,18 @@
+[Unit]
+Description=Ambilight Layout Studio
+After=network-online.target
+
+[Service]
+EnvironmentFile=%h/.config/ambilight-studio/env
+ExecStart=%h/.local/bin/ambilight-studio serve
+Restart=on-failure
+RestartSec=5
+
+# HyperHDR has priority on this machine.
+Nice=10
+CPUQuota=50%
+MemoryMax=256M
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

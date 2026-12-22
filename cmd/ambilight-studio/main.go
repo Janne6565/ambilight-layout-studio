@@ -1,0 +1,108 @@
+// Command ambilight-studio serves the Ambilight Layout Studio.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/Janne6565/ambilight-layout-studio/internal/auth"
+	"github.com/Janne6565/ambilight-layout-studio/internal/config"
+	"github.com/Janne6565/ambilight-layout-studio/internal/httpapi"
+	"github.com/Janne6565/ambilight-layout-studio/internal/store"
+	"github.com/Janne6565/ambilight-layout-studio/web"
+)
+
+// version is set at build time.
+var version = "dev"
+
+func main() {
+	command := "serve"
+	if len(os.Args) > 1 {
+		command = os.Args[1]
+	}
+	var err error
+	switch command {
+	case "serve":
+		err = serve()
+	case "login-link":
+		err = loginLink()
+	case "version":
+		fmt.Println(version)
+	default:
+		err = fmt.Errorf("unknown command %q, use serve, login-link or version", command)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(1)
+	}
+}
+
+func serve() error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	storage, err := store.Open(cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	authenticator, err := auth.New(cfg)
+	if err != nil {
+		return err
+	}
+	assets, err := web.Assets()
+	if err != nil {
+		return err
+	}
+	server := &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           httpapi.New(storage, authenticator, assets, version).Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	failed := make(chan error, 1)
+	go func() { failed <- server.ListenAndServe() }()
+	slog.Info("listening", "addr", cfg.Addr, "url", cfg.PublicURL.String(), "auth", cfg.AuthMode, "version", version)
+
+	select {
+	case err := <-failed:
+		return err
+	case <-ctx.Done():
+	}
+	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := server.Shutdown(shutdown); err != nil && !errors.Is(err, context.DeadlineExceeded) {
+		return err
+	}
+	return nil
+}
+
+func loginLink() error {
+	dataDir, err := config.DataDir()
+	if err != nil {
+		return err
+	}
+	publicURL, err := config.PublicURL()
+	if err != nil {
+		return err
+	}
+	link, err := auth.CreateLoginLink(dataDir, publicURL)
+	if err != nil {
+		return err
+	}
+	fmt.Println(link)
+	fmt.Println("Der Link gilt 10 Minuten und nur einmal.")
+	return nil
+}
