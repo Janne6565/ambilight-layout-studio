@@ -11,7 +11,9 @@ to HyperHDR on a Raspberry Pi and is meant for one person in a home network. The
   you change something.
 
 The live picture needs the HyperHDR administrator password once. The studio stores only the token it gets in return and
-fetches about two single pictures per second, only while somebody looks at them.
+fetches about two single pictures per second, only while somebody looks at them. The LEDs then show the colours that
+HyperHDR reads with the running layout, up to ten times a second. They are taken before smoothing, brightness and colour
+calibration.
 
 "Aktiv setzen" puts a layout on HyperHDR. The studio reads the complete configuration, backs it up, replaces only the
 layout and reads the result back. HyperHDR reloads the layout without a restart. Backups are in `backups/` in the data

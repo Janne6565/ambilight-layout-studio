@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/Janne6565/ambilight-layout-studio/internal/backup"
 	"github.com/Janne6565/ambilight-layout-studio/internal/hyperhdr"
@@ -15,6 +17,7 @@ import (
 const (
 	minPasswordLength = 8
 	maxLayoutName     = 120
+	eventTimeout      = 5 * time.Second
 )
 
 func (s *Server) hyperhdrFrame(w http.ResponseWriter, r *http.Request) {
@@ -26,6 +29,32 @@ func (s *Server) hyperhdrFrame(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(frame)
+}
+
+// hyperhdrColors streams the LED colours as server-sent events until the browser leaves.
+func (s *Server) hyperhdrColors(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-store")
+	stream := http.NewResponseController(w)
+	send := func(format string, data []byte) error {
+		// The stream outlives the server's write timeout, a single event does not.
+		if err := stream.SetWriteDeadline(time.Now().Add(eventTimeout)); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, format, data); err != nil {
+			return err
+		}
+		return stream.Flush()
+	}
+	err := s.hyperhdr.Colors(r.Context(), func(colors json.RawMessage) error { return send("data: %s\n\n", colors) })
+	if r.Context().Err() != nil {
+		return
+	}
+	// EventSource hides the status and body of failed requests, so problems travel as an event.
+	_, _, text := describe(err)
+	if data, err := json.Marshal(text); err == nil {
+		_ = send("event: problem\ndata: %s\n\n", data)
+	}
 }
 
 func (s *Server) hyperhdrLogin(w http.ResponseWriter, r *http.Request) {
@@ -129,7 +158,12 @@ func decode(w http.ResponseWriter, r *http.Request, target any) bool {
 }
 
 func hyperhdrProblem(w http.ResponseWriter, err error) {
-	status, code, text := http.StatusInternalServerError, "failed", "Unerwarteter Fehler, an HyperHDR wurde nichts geändert."
+	status, code, text := describe(err)
+	respond(w, status, map[string]string{"error": text, "code": code})
+}
+
+func describe(err error) (status int, code, text string) {
+	status, code, text = http.StatusInternalServerError, "failed", "Unerwarteter Fehler, an HyperHDR wurde nichts geändert."
 	switch {
 	case errors.Is(err, hyperhdr.ErrLogin):
 		// Not 401, which means that the studio's own login has expired.
@@ -153,5 +187,5 @@ func hyperhdrProblem(w http.ResponseWriter, err error) {
 	default:
 		slog.Error("hyperhdr", "err", err)
 	}
-	respond(w, status, map[string]string{"error": text, "code": code})
+	return status, code, text
 }

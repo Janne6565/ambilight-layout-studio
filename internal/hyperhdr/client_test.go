@@ -92,6 +92,11 @@ func (f *fakeHyperHDR) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}()
 				stop = func() { end(); <-done }
 			}
+		case "ledstream-start":
+			for _, colors := range []string{"[1,2,3]", "[1,2,3]", "[4,5,6]"} {
+				message := `{"command":"ledcolors-ledstream-update","success":true,"result":{"leds":` + colors + `}}`
+				_ = conn.Write(ctx, websocket.MessageText, []byte(message))
+			}
 		case "imagestream-stop":
 			stop()
 		case "getconfig":

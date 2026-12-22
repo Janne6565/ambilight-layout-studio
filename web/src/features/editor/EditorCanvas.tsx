@@ -3,9 +3,11 @@ import { stageClass } from "@/app/Shell";
 import { zoneKey } from "@/domain/checks";
 import type { Led, Screen } from "@/domain/types";
 import { DataFlow, StartMark, StripText, viewBoxFor } from "@/features/shared/StripParts";
+import { LiveTag } from "./LiveTag";
 import { type Color, cssColor, type Picture } from "./picture";
 import { type Corner, useCanvasLogic } from "./useCanvasLogic";
 import type { Editor } from "./useEditorLogic";
+import { useShownColors } from "./useLiveColors";
 
 const NEUTRAL = "#8b9197";
 const OFF = "#050606";
@@ -100,6 +102,16 @@ const Dots = memo(function Dots({ leds, colors }: DotsProps) {
   ));
 });
 
+/** Only these two are drawn again when live colours arrive. */
+function ShownGlow({ editor }: { readonly editor: Editor }) {
+  const { colors } = useShownColors(editor);
+  return colors && <Glow leds={editor.leds} colors={colors} />;
+}
+
+function ShownDots({ editor }: { readonly editor: Editor }) {
+  return <Dots leds={editor.leds} colors={useShownColors(editor).colors} />;
+}
+
 interface MarkProps {
   readonly led: Led;
   readonly screen: Screen;
@@ -192,11 +204,11 @@ export function EditorCanvas({ editor }: { readonly editor: Editor }) {
             <feGaussianBlur stdDeviation={8} />
           </filter>
         </defs>
-        {view.glow && colors && <Glow leds={leds} colors={colors} />}
+        {view.glow && <ShownGlow editor={editor} />}
         <Backdrop screen={screen} picture={editor.picture.picture} opacity={view.dim / 100} />
         {view.zones && <Zones leds={leds} screen={screen} />}
         {view.flow && <DataFlow runs={runs} />}
-        <Dots leds={leds} colors={colors} />
+        <ShownDots editor={editor} />
         {selection.map((led) => (
           <Mark
             key={led.key}
@@ -214,13 +226,15 @@ export function EditorCanvas({ editor }: { readonly editor: Editor }) {
           <rect {...box} fill="#fff" fillOpacity={0.08} stroke="#fff" strokeWidth={0.4} strokeDasharray="1.5 1" />
         )}
       </svg>
+      <LiveTag editor={editor} />
     </div>
   );
 }
 
-/** All LEDs in data order as one bar. */
+/** All LEDs in data order as one bar. With live colours, the lower half shows the computed ones. */
 export function DataStrip({ editor }: { readonly editor: Editor }) {
-  const { leds, colors, hovered, selected, setHovered } = editor;
+  const { leds, hovered, selected, setHovered } = editor;
+  const { colors, fromDevice } = useShownColors(editor);
   const indexAt = (event: { clientX: number; currentTarget: Element }) => {
     const { left, width } = event.currentTarget.getBoundingClientRect();
     return Math.min(leds.length - 1, Math.max(0, Math.floor(((event.clientX - left) / width) * leds.length)));
@@ -241,6 +255,9 @@ export function DataStrip({ editor }: { readonly editor: Editor }) {
         return (
           <g key={led.key}>
             <rect x={led.index} y={2.6} width={0.84} height={9.4} fill={colorAt(led, colors)} />
+            {fromDevice && editor.colors && (
+              <rect x={led.index} y={8} width={0.84} height={4} fill={colorAt(led, editor.colors)} />
+            )}
             {marked && <rect x={led.index} width={0.84} height={2} fill="#fff" />}
           </g>
         );

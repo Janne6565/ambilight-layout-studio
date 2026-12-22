@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -67,6 +68,8 @@ func serve() error {
 	if err != nil {
 		return err
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	server := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           httpapi.New(storage, authenticator, hyperhdr.New(cfg.HyperHDRURL, cfg.DataDir), backups, assets, version).Handler(),
@@ -74,10 +77,10 @@ func serve() error {
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       2 * time.Minute,
+		// Ends open colour streams, which would otherwise hold up a restart.
+		BaseContext: func(net.Listener) context.Context { return ctx },
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	failed := make(chan error, 1)
 	go func() { failed <- server.ListenAndServe() }()
 	slog.Info("listening", "addr", cfg.Addr, "url", cfg.PublicURL.String(), "auth", cfg.AuthMode, "version", version)

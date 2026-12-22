@@ -18,12 +18,23 @@ import { LibraryPanel } from "./LibraryPanel";
 import { LiveStatus } from "./LiveLogin";
 import { SelectionPanel } from "./SelectionPanel";
 import { type Editor, useEditorLogic } from "./useEditorLogic";
+import { useShownColors } from "./useLiveColors";
 
 function hoverText({ hovered, leds }: Editor) {
   const led = hovered === null ? undefined : leds[hovered];
   if (!led) return "";
   const zone = [led.hmin, led.hmax, led.vmin, led.vmax].map((value) => value.toFixed(3)).join(" ");
   return `LED ${led.index} · ${led.segmentName} · ${zone}`;
+}
+
+function StripTitle({ editor }: { readonly editor: Editor }) {
+  const { fromDevice } = useShownColors(editor);
+  return (
+    <span className="whitespace-nowrap">
+      <strong className="font-semibold">Strip in Datenreihenfolge</strong>
+      {fromDevice && editor.colors && <span className="text-muted">, oben HyperHDR, unten geöffnetes Layout</span>}
+    </span>
+  );
 }
 
 function Workbench({ editor }: { readonly editor: Editor }) {
@@ -40,7 +51,7 @@ function Workbench({ editor }: { readonly editor: Editor }) {
       <EditorCanvas editor={editor} />
       <div className="flex flex-col gap-1.5 border-line border-t bg-panel px-4 pt-2.5 pb-3">
         <div className="flex min-h-[18px] justify-between gap-3">
-          <strong className="whitespace-nowrap font-semibold">Strip in Datenreihenfolge</strong>
+          <StripTitle editor={editor} />
           <span className="num truncate text-[12px]">{hoverText(editor)}</span>
         </div>
         <DataStrip editor={editor} />

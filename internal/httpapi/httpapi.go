@@ -45,6 +45,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/workspace", s.protected(s.getWorkspace))
 	mux.HandleFunc("PUT /api/workspace", s.protected(s.putWorkspace))
 	mux.HandleFunc("GET /api/hyperhdr/frame", s.protected(s.hyperhdrFrame))
+	mux.HandleFunc("GET /api/hyperhdr/colors", s.protected(s.hyperhdrColors))
 	mux.HandleFunc("GET /api/hyperhdr/status", s.protected(s.hyperhdrStatus))
 	mux.HandleFunc("PUT /api/hyperhdr/layout", s.protected(s.activateLayout))
 	mux.HandleFunc("GET /api/hyperhdr/backups", s.protected(s.listBackups))

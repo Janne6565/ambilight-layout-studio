@@ -196,13 +196,21 @@ func (c *Client) connect(ctx context.Context) error {
 	return nil
 }
 
-func (c *Client) dial(ctx context.Context) error {
+func (c *Client) open(ctx context.Context) (*websocket.Conn, error) {
 	client := &http.Client{Timeout: callTimeout, Transport: exactKeyHeader{http.DefaultTransport}}
 	conn, _, err := websocket.Dial(ctx, c.url, &websocket.DialOptions{HTTPClient: client})
 	if err != nil {
-		return unreachable(err)
+		return nil, unreachable(err)
 	}
 	conn.SetReadLimit(maxMessage)
+	return conn, nil
+}
+
+func (c *Client) dial(ctx context.Context) error {
+	conn, err := c.open(ctx)
+	if err != nil {
+		return err
+	}
 	c.conn = conn
 	c.idle = time.AfterFunc(idleTimeout, func() {
 		c.mu.Lock()

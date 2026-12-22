@@ -9,6 +9,7 @@ import type { Layout, Led, Zone } from "@/domain/types";
 import { useDevice } from "@/features/device/useDevice";
 import type { Run } from "@/features/shared/StripParts";
 import { averageColor } from "./picture";
+import { useLiveColors } from "./useLiveColors";
 import { usePicture } from "./usePicture";
 
 export type NumberMode = "off" | "tens" | "all";
@@ -44,6 +45,7 @@ export function useEditorLogic() {
   const layout = layoutDraft.value;
   const view = useViewOptions();
   const picture = usePicture(setup.screen.width / setup.screen.height);
+  const liveColors = useLiveColors(picture.source === "live", picture.live.paused);
   const [selected, setSelected] = useState<readonly number[]>([]);
   const [hovered, setHovered] = useState<number | null>(null);
 
@@ -108,6 +110,7 @@ export function useEditorLogic() {
     checks,
     covered,
     colors,
+    liveColors,
     selected,
     selection,
     hovered,

@@ -11,6 +11,11 @@ const SOURCES = [
   { value: "none", text: "Ohne Bild" },
 ] as const;
 
+const COLOR_SOURCES = [
+  { value: "device", text: "LED-Farben: HyperHDR" },
+  { value: "computed", text: "Berechnet" },
+] as const;
+
 const NUMBERS: Readonly<Record<NumberMode, { text: string; next: NumberMode }>> = {
   off: { text: "Nummern", next: "tens" },
   tens: { text: "Nummern: jede 10.", next: "all" },
@@ -18,7 +23,7 @@ const NUMBERS: Readonly<Record<NumberMode, { text: string; next: NumberMode }>> 
 };
 
 export function EditorToolbar({ editor }: { readonly editor: Editor }) {
-  const { view, picture } = editor;
+  const { view, picture, liveColors } = editor;
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-line border-b px-4 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
@@ -32,14 +37,22 @@ export function EditorToolbar({ editor }: { readonly editor: Editor }) {
           </FileButton>
         )}
         {picture.source === "live" && (
-          <Button
-            pressed={picture.live.paused}
-            disabled={!picture.picture}
-            title="Hält das aktuelle Bild fest"
-            onClick={() => picture.live.setPaused(!picture.live.paused)}
-          >
-            Standbild
-          </Button>
+          <>
+            <Button
+              pressed={picture.live.paused}
+              disabled={!picture.picture}
+              title="Hält das aktuelle Bild und die LED-Farben fest"
+              onClick={() => picture.live.setPaused(!picture.live.paused)}
+            >
+              Standbild
+            </Button>
+            <Segmented
+              label="LED-Farben"
+              options={COLOR_SOURCES}
+              value={liveColors.source}
+              onChange={liveColors.setSource}
+            />
+          </>
         )}
         {picture.source !== "none" && (
           <label className="flex items-center gap-1.5 text-[12px] text-muted">
