@@ -73,6 +73,9 @@ func (s *Store) Save(next Workspace) (Workspace, error) {
 		}
 	}
 	next.Version++
+	if next.Webhooks == nil {
+		next.Webhooks = map[string]string{}
+	}
 	data, err := json.Marshal(next)
 	if err != nil {
 		return Workspace{}, fmt.Errorf("encode workspace: %w", err)
@@ -88,7 +91,7 @@ func (s *Store) path() string { return filepath.Join(s.dir, workspaceFile) }
 func (s *Store) load() (Workspace, error) {
 	data, err := os.ReadFile(s.path())
 	if errors.Is(err, fs.ErrNotExist) {
-		return Workspace{Schema: schemaVersion, Setups: []Setup{}, Layouts: []Layout{}}, nil
+		return Workspace{Schema: schemaVersion, Setups: []Setup{}, Layouts: []Layout{}, Webhooks: map[string]string{}}, nil
 	}
 	if err != nil {
 		return Workspace{}, fmt.Errorf("read workspace: %w", err)
@@ -99,6 +102,10 @@ func (s *Store) load() (Workspace, error) {
 	}
 	if workspace.Schema != schemaVersion {
 		return Workspace{}, fmt.Errorf("%s has schema %d, this version needs %d", s.path(), workspace.Schema, schemaVersion)
+	}
+	if workspace.Webhooks == nil {
+		// Written by a version without webhooks.
+		workspace.Webhooks = map[string]string{}
 	}
 	return workspace, nil
 }

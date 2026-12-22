@@ -20,8 +20,14 @@ layout and reads the result back. HyperHDR reloads the layout without a restart.
 directory, readable only by the service user, because they contain the whole HyperHDR configuration. The last 50 and
 the very first one are kept, and only their layout is ever restored.
 
-Nothing is written to HyperHDR without a click on "Aktiv setzen" or "Wiederherstellen". Reload open tabs of the HyperHDR
+Nothing is written to HyperHDR without a click on "Aktiv setzen" or "Wiederherstellen", or a call to a webhook you
+created. Reload open tabs of the HyperHDR
 web interface afterwards, otherwise their next save brings the old layout back.
+
+**Webhooks** let home automation switch layouts. Turn one on per layout under "Mehr", "Webhooks". A `POST` to
+`/hook/<token>` then activates the layout as it was last saved, without a login: whoever knows the address can switch.
+If the layout already runs, nothing is written. The dialog also shows the `rest_command` entries for Home Assistant.
+Backups from switching between two layouts with webhooks go to `backups/webhook/` and are not listed in the studio.
 
 The studio also reads pins, LED counts and directions from WLED and compares them with the setup. "In WLED angleichen"
 backs up the WLED configuration to `backups/wled/`, changes only the outputs and reads the result back. An output keeps

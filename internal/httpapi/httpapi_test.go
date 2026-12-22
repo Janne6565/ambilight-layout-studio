@@ -118,7 +118,7 @@ func newStudio(t *testing.T, issuer string) *studio {
 	}
 	assets := fstest.MapFS{"index.html": {Data: []byte("app")}, "assets/a.js": {Data: []byte("js")}}
 	server.Config.Handler = New(Services{
-		Store: storage, Auth: authenticator, HyperHDR: hyperhdr.New(publicURL, dataDir), HyperHDRBackups: backups,
+		Store: storage, Auth: authenticator, HyperHDR: hyperhdr.New(publicURL, dataDir), HyperHDRBackups: backups, WebhookBackups: backups,
 		WLED: wled.New(publicURL), WLEDBackups: backups, Assets: assets, Version: "test",
 	}).Handler()
 	server.Start()

@@ -5,6 +5,7 @@ import { ActivateDialog } from "@/features/device/ActivateDialog";
 import { BackupsDialog } from "@/features/device/BackupsDialog";
 import { DevicesMenu } from "@/features/device/DevicesMenu";
 import { WledDialog } from "@/features/device/WledDialog";
+import { WebhooksDialog } from "@/features/webhooks/WebhooksDialog";
 import { Button } from "@/ui/Button";
 import { CheckPanel } from "./CheckPanel";
 import { DataStrip } from "./DataStrip";
@@ -19,7 +20,7 @@ import { SelectionPanel } from "./SelectionPanel";
 import { StageBar } from "./StageBar";
 import { type Editor, useEditorLogic } from "./useEditorLogic";
 
-type OpenDialog = "import" | "export" | "backups" | null;
+type OpenDialog = "import" | "export" | "backups" | "webhooks" | null;
 
 function useDialogs({ device }: Editor) {
   const [dialog, setDialog] = useState<OpenDialog>(null);
@@ -79,7 +80,12 @@ export function EditorPage() {
       >
         Aktiv setzen
       </Button>
-      <MoreMenu onImport={() => setDialog("import")} onExport={() => setDialog("export")} onBackups={showBackups} />
+      <MoreMenu
+        onImport={() => setDialog("import")}
+        onExport={() => setDialog("export")}
+        onBackups={showBackups}
+        onWebhooks={() => setDialog("webhooks")}
+      />
     </>
   );
   return (
@@ -107,6 +113,7 @@ export function EditorPage() {
       </Workbench>
       <DataStrip editor={editor} />
       {dialog === "import" && <ImportDialog editor={editor} onClose={close} />}
+      {dialog === "webhooks" && <WebhooksDialog onClose={close} />}
       {dialog === "backups" && <BackupsDialog device={device} onClose={close} />}
       {dialog === "export" && (
         <ExportDialog name={layout.name} leds={editor.leds} checks={editor.checks} onClose={close} />

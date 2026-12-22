@@ -1,5 +1,6 @@
 import { exportLayout } from "@/domain/exchange";
 import type { Led, Workspace } from "@/domain/types";
+import { withCompiledWebhooks } from "@/domain/webhooks";
 import type { WledOutput } from "@/domain/wled";
 import { createWorkspace } from "@/domain/workspace";
 
@@ -51,7 +52,9 @@ export async function getWorkspace(): Promise<Workspace> {
 const sendJson = <T>(method: "PUT" | "POST", path: string, body: unknown) =>
   request<T>(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-export const putWorkspace = (workspace: Workspace) => sendJson<Workspace>("PUT", "/api/workspace", workspace);
+/** Webhooks work without a browser, so the server gets the finished zones of their layouts with every save. */
+export const putWorkspace = (workspace: Workspace) =>
+  sendJson<Workspace>("PUT", "/api/workspace", withCompiledWebhooks(workspace));
 
 /** HyperHDR's current picture as JPEG. */
 export const getLiveFrame = async (signal: AbortSignal) => (await send("/api/hyperhdr/frame", { signal })).blob();

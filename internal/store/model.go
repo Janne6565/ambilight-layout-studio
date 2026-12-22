@@ -1,9 +1,11 @@
 package store
 
 import (
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"time"
 )
 
@@ -16,6 +18,9 @@ const (
 	maxLEDs       = 5000
 	maxNameLength = 120
 )
+
+// 32 random bytes in hexadecimal.
+var validToken = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // Zone is the part of the picture an LED averages. All values are fractions of the picture.
 type Zone struct {
@@ -98,6 +103,11 @@ type Workspace struct {
 	WLEDCount *int     `json:"wledCount"`
 	Setups    []Setup  `json:"setups"`
 	Layouts   []Layout `json:"layouts"`
+	// Webhooks maps layout ids to the secret in the address that activates them.
+	Webhooks map[string]string `json:"webhooks"`
+	// Compiled holds the finished zones of the layouts with a webhook. The web app computes them with
+	// every save, so that they always match the layouts next to them.
+	Compiled map[string][]Zone `json:"compiled,omitempty"`
 }
 
 // Validate checks references, ranges and limits.
@@ -143,7 +153,43 @@ func (w Workspace) Validate() error {
 	if w.ActiveLayoutID != nil && !layouts[*w.ActiveLayoutID] {
 		return errors.New("the active layout does not exist")
 	}
+	return w.validateWebhooks(layouts)
+}
+
+func (w Workspace) validateWebhooks(layouts map[string]bool) error {
+	tokens := map[string]bool{}
+	for id, token := range w.Webhooks {
+		if !layouts[id] {
+			return errors.New("a webhook belongs to an unknown layout")
+		}
+		if !validToken.MatchString(token) || tokens[token] {
+			return errors.New("webhooks need unique tokens")
+		}
+		tokens[token] = true
+		if _, ok := w.Compiled[id]; !ok {
+			return errors.New("a layout with a webhook needs its zones")
+		}
+	}
+	for id, zones := range w.Compiled {
+		if _, ok := w.Webhooks[id]; !ok {
+			return errors.New("only layouts with a webhook store their zones")
+		}
+		if len(zones) > maxLEDs {
+			return fmt.Errorf("at most %d LEDs are allowed", maxLEDs)
+		}
+	}
 	return nil
+}
+
+// FindWebhook returns the layout that a webhook token belongs to.
+func (w Workspace) FindWebhook(token string) (Layout, bool) {
+	for _, layout := range w.Layouts {
+		stored := w.Webhooks[layout.ID]
+		if stored != "" && subtle.ConstantTimeCompare([]byte(stored), []byte(token)) == 1 {
+			return layout, true
+		}
+	}
+	return Layout{}, false
 }
 
 func (s Setup) validate() error {

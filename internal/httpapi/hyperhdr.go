@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Janne6565/ambilight-layout-studio/internal/backup"
 	"github.com/Janne6565/ambilight-layout-studio/internal/hyperhdr"
 )
 
@@ -114,6 +115,15 @@ func (s *Server) restoreBackup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) apply(ctx context.Context, w http.ResponseWriter, leds json.RawMessage, previous string) {
+	if err := s.change(ctx, leds, previous, s.HyperHDRBackups); err != nil {
+		hyperhdrProblem(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// change replaces the running layout after a backup.
+func (s *Server) change(ctx context.Context, leds json.RawMessage, previous string, backups *backup.Store) error {
 	if name := []rune(previous); len(name) > maxLayoutName {
 		previous = string(name[:maxLayoutName])
 	}
@@ -122,15 +132,14 @@ func (s *Server) apply(ctx context.Context, w http.ResponseWriter, leds json.Raw
 		if err := json.Unmarshal(config["leds"], &running); err != nil {
 			return fmt.Errorf("read running layout: %w", err)
 		}
-		return s.HyperHDRBackups.Save(previous, len(running), config)
+		return backups.Save(previous, len(running), config)
 	})
 	if err != nil {
 		slog.Warn("change HyperHDR layout", "err", err)
-		hyperhdrProblem(w, err)
-		return
+		return err
 	}
 	slog.Info("changed HyperHDR layout", "previous", previous)
-	w.WriteHeader(http.StatusNoContent)
+	return nil
 }
 
 func hyperhdrProblem(w http.ResponseWriter, err error) {

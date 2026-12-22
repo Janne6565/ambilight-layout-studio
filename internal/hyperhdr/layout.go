@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"reflect"
@@ -17,6 +18,8 @@ const (
 	applyTimeout = 20 * time.Second
 	maxLEDs      = 5000
 	ledsKey      = "leds"
+	// Smaller differences are rounding and invisible in the picture.
+	sameValue = 1e-6
 	// HyperHDR updates this section on its own while it calibrates and ignores it when saving.
 	selfUpdatingKey = "videoDetection"
 )
@@ -89,6 +92,23 @@ func EncodeLayout(leds []LED) (json.RawMessage, error) {
 		}
 	}
 	return json.Marshal(leds)
+}
+
+// SameLayout says whether a running layout reads the picture like the given LEDs.
+func SameLayout(running json.RawMessage, leds []LED) bool {
+	var current []LED
+	if json.Unmarshal(running, &current) != nil || len(current) != len(leds) {
+		return false
+	}
+	near := func(a, b float64) bool { return math.Abs(a-b) <= sameValue }
+	for i, led := range leds {
+		other := current[i]
+		if led.Disabled != other.Disabled || !near(led.HMin, other.HMin) || !near(led.HMax, other.HMax) ||
+			!near(led.VMin, other.VMin) || !near(led.VMax, other.VMax) {
+			return false
+		}
+	}
+	return true
 }
 
 // Apply replaces the running layout. backup receives the configuration from before; if it fails, nothing is sent.

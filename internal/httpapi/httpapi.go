@@ -28,8 +28,10 @@ type Services struct {
 	Auth            *auth.Authenticator
 	HyperHDR        *hyperhdr.Client
 	HyperHDRBackups *backup.Store
-	WLED            *wled.Client
-	WLEDBackups     *backup.Store
+	// WebhookBackups holds the states that webhooks replaced.
+	WebhookBackups *backup.Store
+	WLED           *wled.Client
+	WLEDBackups    *backup.Store
 	// Assets is the built web app.
 	Assets  fs.FS
 	Version string
@@ -60,6 +62,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/wled/outputs", s.protected(s.changeOutputs))
 	mux.HandleFunc("GET /api/wled/backups", s.protected(listBackups(s.WLEDBackups)))
 	mux.HandleFunc("POST /api/wled/backups/{id}/restore", s.protected(s.restoreOutputs))
+	mux.HandleFunc("POST /hook/{token}", s.webhook)
+	mux.HandleFunc("GET /hook/", func(w http.ResponseWriter, _ *http.Request) {
+		problem(w, http.StatusMethodNotAllowed, "Webhooks brauchen die Methode POST.")
+	})
 	mux.HandleFunc("GET /api/", func(w http.ResponseWriter, _ *http.Request) { problem(w, http.StatusNotFound, "Nicht gefunden.") })
 	mux.HandleFunc("GET /", s.app)
 	// Cookies ignore the port, so another service on the Pi counts as the same site. Comparing the
@@ -84,7 +90,7 @@ func (s *Server) getWorkspace(w http.ResponseWriter, _ *http.Request) {
 		problem(w, http.StatusInternalServerError, "Die gespeicherten Daten konnten nicht gelesen werden.")
 		return
 	}
-	respond(w, http.StatusOK, workspace)
+	respond(w, http.StatusOK, withoutCompiled(workspace))
 }
 
 func (s *Server) putWorkspace(w http.ResponseWriter, r *http.Request) {
@@ -106,7 +112,7 @@ func (s *Server) putWorkspace(w http.ResponseWriter, r *http.Request) {
 		slog.Error("save workspace", "err", err)
 		problem(w, http.StatusInternalServerError, "Speichern fehlgeschlagen.")
 	default:
-		respond(w, http.StatusOK, saved)
+		respond(w, http.StatusOK, withoutCompiled(saved))
 	}
 }
 

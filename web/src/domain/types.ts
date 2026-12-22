@@ -96,6 +96,8 @@ export interface Workspace {
   readonly wledCount: number | null;
   readonly setups: readonly Setup[];
   readonly layouts: readonly Layout[];
+  /** Secrets of the addresses that activate a layout, by layout id. */
+  readonly webhooks: Readonly<Record<string, string>>;
 }
 
 /** One LED in data order, with its place on the wall (cm) and its zone. */

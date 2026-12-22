@@ -1,5 +1,5 @@
-import { useMemo, useRef } from "react";
-import { useToast } from "@/app/Toast";
+import { useMemo } from "react";
+import { useCopy } from "@/app/useCopy";
 import { exportFileName, exportLayout } from "@/domain/exchange";
 import { leds as ledText } from "@/domain/format";
 import type { LayoutCheck, Led } from "@/domain/types";
@@ -25,22 +25,10 @@ function download(name: string, text: string) {
 }
 
 export function ExportDialog({ name, leds, checks, onClose }: ExportDialogProps) {
-  const toast = useToast();
-  const area = useRef<HTMLTextAreaElement>(null);
+  const copy = useCopy();
   const text = useMemo(() => exportLayout(leds), [leds]);
   const errors = checks.filter((check) => check.level === "error");
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast("JSON kopiert.");
-    } catch {
-      // Browsers only offer the clipboard API over HTTPS. The old command also works in the home network.
-      area.current?.select();
-      const copied = document.execCommand("copy");
-      toast(copied ? "JSON kopiert." : "Der Text ist markiert. Kopiere ihn mit Strg+C oder Cmd+C.");
-    }
-  };
   return (
     <Dialog title="Layout exportieren" className="max-w-[560px]" onClose={onClose}>
       <p className="text-pretty text-soft">
@@ -51,10 +39,15 @@ export function ExportDialog({ name, leds, checks, onClose }: ExportDialogProps)
         <Notice key={error.text}>{error.text}</Notice>
       ))}
       <Label text={`„${name}“, ${ledText(leds.length)}`}>
-        <textarea ref={area} readOnly value={text} spellCheck={false} rows={11} className={textAreaClass} />
+        <textarea readOnly value={text} spellCheck={false} rows={11} className={textAreaClass} />
       </Label>
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" size="large" className="flex-[1_1_180px]" onClick={() => void copy()}>
+        <Button
+          variant="primary"
+          size="large"
+          className="flex-[1_1_180px]"
+          onClick={() => void copy(text, "JSON kopiert.")}
+        >
           JSON kopieren
         </Button>
         <Button variant="raised" size="large" className="flex-[1_1_180px]" onClick={() => download(name, text)}>

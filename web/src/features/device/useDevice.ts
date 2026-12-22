@@ -38,7 +38,8 @@ export function useDevice() {
   const stateOf = (id: string, zones: readonly Zone[]): LayoutState => {
     if (!running) return null;
     if (sameZones(zones, running)) return "active";
-    return workspace.activeLayoutId === id ? "changed" : null;
+    // A webhook switches layouts without telling the studio. Then another one runs, and nothing has changed.
+    return workspace.activeLayoutId === id && !runningLayout ? "changed" : null;
   };
   const refresh = () => client.invalidateQueries({ queryKey: ["hyperhdr"] });
 

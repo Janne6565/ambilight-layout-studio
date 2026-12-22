@@ -14,5 +14,6 @@ export function createWorkspace(): Workspace {
     wledCount: null,
     setups: [setup],
     layouts: [layout, createLayout(setup, "Vibe weich", "vibe")],
+    webhooks: {},
   };
 }

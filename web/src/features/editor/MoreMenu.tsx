@@ -7,9 +7,10 @@ interface MoreMenuProps {
   readonly onImport: () => void;
   readonly onExport: () => void;
   readonly onBackups: () => void;
+  readonly onWebhooks: () => void;
 }
 
-export function MoreMenu({ onImport, onExport, onBackups }: MoreMenuProps) {
+export function MoreMenu({ onImport, onExport, onBackups, onWebhooks }: MoreMenuProps) {
   const toast = useToast();
   const leave = async () => {
     try {
@@ -23,6 +24,7 @@ export function MoreMenu({ onImport, onExport, onBackups }: MoreMenuProps) {
     { text: "Layout importieren", run: onImport },
     { text: "Layout exportieren", run: onExport },
     { text: "Sicherungen von HyperHDR", run: onBackups },
+    { text: "Webhooks", run: onWebhooks },
     { text: "Abmelden", run: () => void leave() },
   ];
   return (

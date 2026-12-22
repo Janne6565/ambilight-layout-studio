@@ -63,6 +63,10 @@ func serve() error {
 	if err != nil {
 		return err
 	}
+	webhookBackups, err := backup.Open(filepath.Join(backups, "webhook"))
+	if err != nil {
+		return err
+	}
 	wledBackups, err := backup.Open(filepath.Join(backups, "wled"))
 	if err != nil {
 		return err
@@ -80,6 +84,7 @@ func serve() error {
 		Auth:            authenticator,
 		HyperHDR:        hyperhdr.New(cfg.HyperHDRURL, cfg.DataDir),
 		HyperHDRBackups: hyperhdrBackups,
+		WebhookBackups:  webhookBackups,
 		WLED:            wled.New(cfg.WLEDURL),
 		WLEDBackups:     wledBackups,
 		Assets:          assets,
