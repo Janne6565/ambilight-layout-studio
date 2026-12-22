@@ -23,10 +23,12 @@ const (
 
 // Config is the complete service configuration.
 type Config struct {
-	Addr         string
-	PublicURL    *url.URL
-	DataDir      string
-	HyperHDRURL  *url.URL
+	Addr        string
+	PublicURL   *url.URL
+	DataDir     string
+	HyperHDRURL *url.URL
+	// WLEDURL is nil if there is no address.
+	WLEDURL      *url.URL
 	AuthMode     AuthMode
 	OIDCIssuer   string
 	OIDCClientID string
@@ -50,6 +52,11 @@ func Load() (Config, error) {
 	cfg.HyperHDRURL, err = readURL("STUDIO_HYPERHDR_URL", "http://127.0.0.1:8090")
 	if err != nil {
 		return Config{}, err
+	}
+	if env("STUDIO_WLED_URL", "") != "" {
+		if cfg.WLEDURL, err = readURL("STUDIO_WLED_URL", ""); err != nil {
+			return Config{}, err
+		}
 	}
 	cfg.PublicURL, err = PublicURL()
 	if err != nil {

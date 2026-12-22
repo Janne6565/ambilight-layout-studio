@@ -1,5 +1,6 @@
 import { exportLayout } from "@/domain/exchange";
 import type { Led, Workspace } from "@/domain/types";
+import type { WledOutput } from "@/domain/wled";
 import { createWorkspace } from "@/domain/workspace";
 
 export interface Session {
@@ -81,3 +82,21 @@ export const getBackups = () => request<Backup[]>("/api/hyperhdr/backups");
 /** Changes HyperHDR, after another backup. */
 export const restoreBackup = (id: string, previous: string) =>
   sendJson<void>("POST", `/api/hyperhdr/backups/${id}/restore`, { previous });
+
+export interface WledStatus {
+  readonly outputs: readonly WledOutput[];
+  readonly total: number;
+  /** False if WLED has outputs the studio cannot describe and must not change. */
+  readonly supported: boolean;
+}
+
+export const getWledStatus = () => request<WledStatus>("/api/wled/status");
+
+/** Changes the outputs in WLED, after a backup. */
+export const changeWledOutputs = (outputs: readonly WledOutput[]) =>
+  sendJson<void>("PUT", "/api/wled/outputs", { outputs });
+
+export const getWledBackups = () => request<Backup[]>("/api/wled/backups");
+
+/** Changes the outputs in WLED, after another backup. */
+export const restoreWledBackup = (id: string) => sendJson<void>("POST", `/api/wled/backups/${id}/restore`, {});

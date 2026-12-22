@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Shell } from "@/app/Shell";
 import { formatNumber } from "@/domain/format";
 import { presentCount, totalLeds } from "@/domain/setup";
+import { WledDialog } from "@/features/device/WledDialog";
 import { RunBar } from "@/features/shared/RunBar";
 import { Button } from "@/ui/Button";
 import { CheckList } from "@/ui/CheckList";
@@ -122,6 +123,7 @@ export function SetupPage() {
       </div>
       {dialog === "start" && <StartDialog editor={editor} onClose={close} />}
       {dialog === "review" && <ReviewDialog editor={editor} onClose={close} />}
+      {editor.wled.open && <WledDialog wled={editor.wled} />}
     </Shell>
   );
 }

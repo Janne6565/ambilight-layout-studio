@@ -11,6 +11,7 @@ import { Button } from "@/ui/Button";
 import { CheckList } from "@/ui/CheckList";
 import { Dialog } from "@/ui/Dialog";
 import { Notice } from "@/ui/Section";
+import { checkItems } from "./checkItems";
 import { LoginForm } from "./LoginForm";
 
 interface ActivateDialogProps {
@@ -42,14 +43,13 @@ function describe(leds: readonly Led[], running: readonly Zone[]): string {
 }
 
 function useActivateLogic({ editor, layout }: ActivateDialogProps) {
-  const { setup, workspace, device } = editor;
+  const { setup, wled, device } = editor;
   const { activate, running, loggedIn, status } = device;
   const leds = useMemo(() => compileLayout(setup, layout), [setup, layout]);
   const before = useMemo(() => placeZones(running ?? [], leds, setup.screen), [running, leds, setup]);
-  const checks: LayoutCheck[] = checkLayout(leds, workspace.wledCount);
-  if (running && running.length !== leds.length) {
-    const text =
-      "HyperHDR lief bisher mit einer anderen LED-Anzahl. Prüfe, ob WLED auf die neue Anzahl eingestellt ist.";
+  const checks: LayoutCheck[] = checkLayout(leds, wled.count, wled.differing === 0);
+  if (running && running.length !== leds.length && !wled.current) {
+    const text = "HyperHDR lief bisher mit einer anderen LED-Anzahl, und WLED lässt sich gerade nicht prüfen.";
     checks.push({ level: "warning", text });
   }
   const identical = running !== null && running.length === leds.length && countDifferences(leds, running) === 0;
@@ -114,7 +114,7 @@ export function ActivateDialog(props: ActivateDialogProps) {
           <p className="font-medium text-white">{describe(logic.leds, running)}</p>
         </>
       )}
-      <CheckList items={logic.checks} />
+      <CheckList items={checkItems(logic.checks, editor.wled)} />
       {running && !logic.loggedIn && <LoginForm />}
       {activate.error && <Notice>{activate.error.message}</Notice>}
       <div className="flex flex-wrap items-center gap-2">

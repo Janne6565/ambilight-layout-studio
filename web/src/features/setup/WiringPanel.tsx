@@ -4,6 +4,7 @@ import { leds, newId } from "@/domain/format";
 import { directionText } from "@/domain/geometry";
 import { moveSegment, type OutputRow, outputRows, presentCount, shiftSegment } from "@/domain/setup";
 import type { Output, Segment } from "@/domain/types";
+import { WledSection } from "@/features/device/DeviceSection";
 import { cn } from "@/lib/cn";
 import { Button } from "@/ui/Button";
 import { NumberField, Switch } from "@/ui/Field";
@@ -183,10 +184,9 @@ export function WiringPanel({ editor }: { readonly editor: SetupEditor }) {
         <Button disabled={draft.outputs.length >= 32} onClick={addOutput}>
           Ausgang hinzufügen
         </Button>
-        <Hint>
-          Hier beschreibst du die Verkabelung nur. WLED bleibt unverändert, der Abgleich folgt in einer späteren Etappe.
-        </Hint>
+        <Hint>Hier beschreibst du die Verkabelung nur. WLED ändert sich erst mit dem Abgleich.</Hint>
       </Section>
+      <WledSection wled={editor.wled} />
     </>
   );
 }

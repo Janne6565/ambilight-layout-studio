@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/Janne6565/ambilight-layout-studio/internal/httpapi"
 	"github.com/Janne6565/ambilight-layout-studio/internal/hyperhdr"
 	"github.com/Janne6565/ambilight-layout-studio/internal/store"
+	"github.com/Janne6565/ambilight-layout-studio/internal/wled"
 	"github.com/Janne6565/ambilight-layout-studio/web"
 )
 
@@ -56,7 +58,12 @@ func serve() error {
 	if err != nil {
 		return err
 	}
-	backups, err := backup.Open(cfg.DataDir)
+	backups := filepath.Join(cfg.DataDir, "backups")
+	hyperhdrBackups, err := backup.Open(backups)
+	if err != nil {
+		return err
+	}
+	wledBackups, err := backup.Open(filepath.Join(backups, "wled"))
 	if err != nil {
 		return err
 	}
@@ -68,11 +75,21 @@ func serve() error {
 	if err != nil {
 		return err
 	}
+	api := httpapi.New(httpapi.Services{
+		Store:           storage,
+		Auth:            authenticator,
+		HyperHDR:        hyperhdr.New(cfg.HyperHDRURL, cfg.DataDir),
+		HyperHDRBackups: hyperhdrBackups,
+		WLED:            wled.New(cfg.WLEDURL),
+		WLEDBackups:     wledBackups,
+		Assets:          assets,
+		Version:         version,
+	})
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	server := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.New(storage, authenticator, hyperhdr.New(cfg.HyperHDRURL, cfg.DataDir), backups, assets, version).Handler(),
+		Handler:           api.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

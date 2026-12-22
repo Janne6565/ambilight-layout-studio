@@ -1,7 +1,9 @@
-import { leds } from "@/domain/format";
+import { leds, plural } from "@/domain/format";
+import { summarizeOutputs } from "@/domain/wled";
 import { Button } from "@/ui/Button";
 import { Badge, Section } from "@/ui/Section";
 import type { Device, LayoutState } from "./useDevice";
+import type { Wled } from "./useWled";
 
 export function StateBadge({ state }: { readonly state: LayoutState }) {
   if (state === "active") return <Badge solid>Aktiv</Badge>;
@@ -34,6 +36,25 @@ export function DeviceSection({ device, onBackups }: { readonly device: Device; 
           Neu prüfen
         </Button>
       </div>
+    </Section>
+  );
+}
+
+function wledText({ status, current, differing }: Wled): string {
+  if (status.isPending) return "Verbindung wird geprüft …";
+  if (status.error) return status.error.message;
+  if (!current) return "WLED hat noch keine Ausgänge gemeldet.";
+  const text = `${summarizeOutputs(current.outputs)}.`;
+  if (differing === 0) return `${text} Das passt zum Aufbau.`;
+  return `${text} ${plural(differing, "Ausgang weicht", "Ausgänge weichen")} vom Aufbau ab.`;
+}
+
+/** Says what WLED is set to. */
+export function WledSection({ wled }: { readonly wled: Wled }) {
+  return (
+    <Section title="WLED">
+      <p>{wledText(wled)}</p>
+      <Button onClick={wled.show}>WLED-Abgleich</Button>
     </Section>
   );
 }

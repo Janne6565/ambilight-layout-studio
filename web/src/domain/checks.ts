@@ -35,20 +35,24 @@ function findGaps(segment: readonly Led[]): Led[] {
   return found;
 }
 
-function checkCount(count: number, wledCount: number | null): LayoutCheck {
+function checkWled(count: number, wledCount: number | null, outputsMatch: boolean): LayoutCheck {
   if (wledCount === null) {
     return { level: "info", text: "Trage die LED-Anzahl aus WLED ein, dann wird sie hier verglichen." };
   }
+  if (count === wledCount && !outputsMatch) {
+    const text = "Die Anzahl stimmt, aber GPIO, Aufteilung oder Richtung der Ausgänge weichen in WLED vom Aufbau ab.";
+    return { level: "warning", text, wled: true };
+  }
   if (count === wledCount) return { level: "ok", text: "Die Anzahl stimmt mit WLED überein." };
   const text = `Das Layout hat ${ledText(count)}, in WLED sind ${wledCount} eingestellt. Farben landen sonst auf falschen LEDs.`;
-  return { level: "error", text };
+  return { level: "error", text, wled: true };
 }
 
-export function checkLayout(leds: readonly Led[], wledCount: number | null): LayoutCheck[] {
+export function checkLayout(leds: readonly Led[], wledCount: number | null, outputsMatch = true): LayoutCheck[] {
   if (leds.length === 0) {
     return [{ level: "error", text: "Der Aufbau hat kein verkabeltes Segment, das Layout enthält keine LEDs." }];
   }
-  const checks = [checkCount(leds.length, wledCount)];
+  const checks = [checkWled(leds.length, wledCount, outputsMatch)];
 
   const outside = leds.filter(isOutOfRange);
   checks.push(

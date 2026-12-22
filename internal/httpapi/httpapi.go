@@ -14,6 +14,7 @@ import (
 	"github.com/Janne6565/ambilight-layout-studio/internal/backup"
 	"github.com/Janne6565/ambilight-layout-studio/internal/hyperhdr"
 	"github.com/Janne6565/ambilight-layout-studio/internal/store"
+	"github.com/Janne6565/ambilight-layout-studio/internal/wled"
 )
 
 const maxBody = 16 << 20
@@ -21,25 +22,29 @@ const maxBody = 16 << 20
 const contentSecurityPolicy = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; " +
 	"font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
-// Server wires the endpoints together.
-type Server struct {
-	store    *store.Store
-	auth     *auth.Authenticator
-	hyperhdr *hyperhdr.Client
-	backups  *backup.Store
-	assets   fs.FS
-	version  string
+// Services is everything the endpoints work with.
+type Services struct {
+	Store           *store.Store
+	Auth            *auth.Authenticator
+	HyperHDR        *hyperhdr.Client
+	HyperHDRBackups *backup.Store
+	WLED            *wled.Client
+	WLEDBackups     *backup.Store
+	// Assets is the built web app.
+	Assets  fs.FS
+	Version string
 }
 
-// New creates the server. assets is the built web app.
-func New(store *store.Store, auth *auth.Authenticator, hyperhdr *hyperhdr.Client, backups *backup.Store, assets fs.FS, version string) *Server {
-	return &Server{store: store, auth: auth, hyperhdr: hyperhdr, backups: backups, assets: assets, version: version}
-}
+// Server wires the endpoints together.
+type Server struct{ Services }
+
+// New creates the server.
+func New(services Services) *Server { return &Server{services} }
 
 // Handler returns the complete HTTP handler.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	s.auth.Register(mux)
+	s.Auth.Register(mux)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
 	mux.HandleFunc("GET /api/session", s.session)
 	mux.HandleFunc("GET /api/workspace", s.protected(s.getWorkspace))
@@ -48,9 +53,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/hyperhdr/colors", s.protected(s.hyperhdrColors))
 	mux.HandleFunc("GET /api/hyperhdr/status", s.protected(s.hyperhdrStatus))
 	mux.HandleFunc("PUT /api/hyperhdr/layout", s.protected(s.activateLayout))
-	mux.HandleFunc("GET /api/hyperhdr/backups", s.protected(s.listBackups))
+	mux.HandleFunc("GET /api/hyperhdr/backups", s.protected(listBackups(s.HyperHDRBackups)))
 	mux.HandleFunc("POST /api/hyperhdr/backups/{id}/restore", s.protected(s.restoreBackup))
 	mux.HandleFunc("POST /api/hyperhdr/login", s.protected(s.hyperhdrLogin))
+	mux.HandleFunc("GET /api/wled/status", s.protected(s.wledStatus))
+	mux.HandleFunc("PUT /api/wled/outputs", s.protected(s.changeOutputs))
+	mux.HandleFunc("GET /api/wled/backups", s.protected(listBackups(s.WLEDBackups)))
+	mux.HandleFunc("POST /api/wled/backups/{id}/restore", s.protected(s.restoreOutputs))
 	mux.HandleFunc("GET /api/", func(w http.ResponseWriter, _ *http.Request) { problem(w, http.StatusNotFound, "Nicht gefunden.") })
 	mux.HandleFunc("GET /", s.app)
 	// Cookies ignore the port, so another service on the Pi counts as the same site. Comparing the
@@ -59,17 +68,17 @@ func (s *Server) Handler() http.Handler {
 }
 
 func (s *Server) session(w http.ResponseWriter, r *http.Request) {
-	user, ok := s.auth.User(r)
+	user, ok := s.Auth.User(r)
 	response := struct {
 		Authenticated bool   `json:"authenticated"`
 		Name          string `json:"name,omitempty"`
 		Version       string `json:"version"`
-	}{ok, user.Name, s.version}
+	}{ok, user.Name, s.Version}
 	respond(w, http.StatusOK, response)
 }
 
 func (s *Server) getWorkspace(w http.ResponseWriter, _ *http.Request) {
-	workspace, err := s.store.Load()
+	workspace, err := s.Store.Load()
 	if err != nil {
 		slog.Error("load workspace", "err", err)
 		problem(w, http.StatusInternalServerError, "Die gespeicherten Daten konnten nicht gelesen werden.")
@@ -86,7 +95,7 @@ func (s *Server) putWorkspace(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusBadRequest, "Die Anfrage ist kein gültiger Arbeitsbereich.")
 		return
 	}
-	saved, err := s.store.Save(workspace)
+	saved, err := s.Store.Save(workspace)
 	var invalid store.ValidationError
 	switch {
 	case errors.Is(err, store.ErrConflict):
@@ -104,7 +113,7 @@ func (s *Server) putWorkspace(w http.ResponseWriter, r *http.Request) {
 // app serves the web app. Unknown paths get index.html, because the browser does the routing.
 func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
-	if info, err := fs.Stat(s.assets, name); err != nil || info.IsDir() {
+	if info, err := fs.Stat(s.Assets, name); err != nil || info.IsDir() {
 		if strings.HasPrefix(name, "assets/") {
 			http.NotFound(w, r)
 			return
@@ -116,12 +125,12 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 	} else {
 		w.Header().Set("Cache-Control", "no-cache")
 	}
-	http.ServeFileFS(w, r, s.assets, name)
+	http.ServeFileFS(w, r, s.Assets, name)
 }
 
 func (s *Server) protected(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := s.auth.User(r); !ok {
+		if _, ok := s.Auth.User(r); !ok {
 			problem(w, http.StatusUnauthorized, "Bitte melde dich an.")
 			return
 		}
@@ -149,4 +158,19 @@ func respond(w http.ResponseWriter, status int, body any) {
 
 func problem(w http.ResponseWriter, status int, message string) {
 	respond(w, status, map[string]string{"error": message})
+}
+
+// codedProblem adds a code for problems the web app reacts to.
+func codedProblem(w http.ResponseWriter, status int, code, message string) {
+	respond(w, status, map[string]string{"error": message, "code": code})
+}
+
+func decode(w http.ResponseWriter, r *http.Request, target any) bool {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		problem(w, http.StatusBadRequest, "Die Anfrage ist ungültig.")
+		return false
+	}
+	return true
 }

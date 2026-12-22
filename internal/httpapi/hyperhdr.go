@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Janne6565/ambilight-layout-studio/internal/backup"
 	"github.com/Janne6565/ambilight-layout-studio/internal/hyperhdr"
 )
 
@@ -21,7 +20,7 @@ const (
 )
 
 func (s *Server) hyperhdrFrame(w http.ResponseWriter, r *http.Request) {
-	frame, err := s.hyperhdr.Frame(r.Context())
+	frame, err := s.HyperHDR.Frame(r.Context())
 	if err != nil {
 		hyperhdrProblem(w, err)
 		return
@@ -46,7 +45,7 @@ func (s *Server) hyperhdrColors(w http.ResponseWriter, r *http.Request) {
 		}
 		return stream.Flush()
 	}
-	err := s.hyperhdr.Colors(r.Context(), func(colors json.RawMessage) error { return send("data: %s\n\n", colors) })
+	err := s.HyperHDR.Colors(r.Context(), func(colors json.RawMessage) error { return send("data: %s\n\n", colors) })
 	if r.Context().Err() != nil {
 		return
 	}
@@ -69,7 +68,7 @@ func (s *Server) hyperhdrLogin(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusUnprocessableEntity, "HyperHDR-Passwörter haben mindestens 8 Zeichen.")
 		return
 	}
-	if err := s.hyperhdr.Login(r.Context(), body.Password); err != nil {
+	if err := s.HyperHDR.Login(r.Context(), body.Password); err != nil {
 		hyperhdrProblem(w, err)
 		return
 	}
@@ -77,7 +76,7 @@ func (s *Server) hyperhdrLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) hyperhdrStatus(w http.ResponseWriter, r *http.Request) {
-	status, err := s.hyperhdr.Status(r.Context())
+	status, err := s.HyperHDR.Status(r.Context())
 	if err != nil {
 		hyperhdrProblem(w, err)
 		return
@@ -102,16 +101,6 @@ func (s *Server) activateLayout(w http.ResponseWriter, r *http.Request) {
 	s.apply(r.Context(), w, leds, body.Previous)
 }
 
-func (s *Server) listBackups(w http.ResponseWriter, _ *http.Request) {
-	list, err := s.backups.List()
-	if err != nil {
-		slog.Error("list backups", "err", err)
-		problem(w, http.StatusInternalServerError, "Die Sicherungen konnten nicht gelesen werden.")
-		return
-	}
-	respond(w, http.StatusOK, list)
-}
-
 func (s *Server) restoreBackup(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Previous string `json:"previous"`
@@ -119,24 +108,21 @@ func (s *Server) restoreBackup(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
-	saved, err := s.backups.Get(r.PathValue("id"))
-	if errors.Is(err, backup.ErrNotFound) {
-		problem(w, http.StatusNotFound, "Diese Sicherung gibt es nicht mehr.")
-		return
+	if saved, ok := findBackup(w, r, s.HyperHDRBackups); ok {
+		s.apply(r.Context(), w, saved.Config["leds"], body.Previous)
 	}
-	if err != nil {
-		hyperhdrProblem(w, err)
-		return
-	}
-	s.apply(r.Context(), w, saved.LEDs(), body.Previous)
 }
 
 func (s *Server) apply(ctx context.Context, w http.ResponseWriter, leds json.RawMessage, previous string) {
 	if name := []rune(previous); len(name) > maxLayoutName {
 		previous = string(name[:maxLayoutName])
 	}
-	err := s.hyperhdr.Apply(ctx, leds, func(config map[string]json.RawMessage) error {
-		return s.backups.Save(previous, config)
+	err := s.HyperHDR.Apply(ctx, leds, func(config map[string]json.RawMessage) error {
+		var running []json.RawMessage
+		if err := json.Unmarshal(config["leds"], &running); err != nil {
+			return fmt.Errorf("read running layout: %w", err)
+		}
+		return s.HyperHDRBackups.Save(previous, len(running), config)
 	})
 	if err != nil {
 		slog.Warn("change HyperHDR layout", "err", err)
@@ -147,19 +133,9 @@ func (s *Server) apply(ctx context.Context, w http.ResponseWriter, leds json.Raw
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func decode(w http.ResponseWriter, r *http.Request, target any) bool {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(target); err != nil {
-		problem(w, http.StatusBadRequest, "Die Anfrage ist ungültig.")
-		return false
-	}
-	return true
-}
-
 func hyperhdrProblem(w http.ResponseWriter, err error) {
 	status, code, text := describe(err)
-	respond(w, status, map[string]string{"error": text, "code": code})
+	codedProblem(w, status, code, text)
 }
 
 func describe(err error) (status int, code, text string) {

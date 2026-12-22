@@ -21,7 +21,7 @@ func TestKeepsTheFirstAndTheNewest(t *testing.T) {
 	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	store.now = func() time.Time { clock = clock.Add(time.Second); return clock }
 	for i := range keep + 10 {
-		if err := store.Save(fmt.Sprint(i), config(`[{"hmin":0.1}]`)); err != nil {
+		if err := store.Save(fmt.Sprint(i), 1, config(`[{"hmin":0.1}]`)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -33,7 +33,7 @@ func TestKeepsTheFirstAndTheNewest(t *testing.T) {
 		t.Fatalf("unexpected list: %d entries, %q ... %q", len(list), list[0].Name, list[len(list)-1].Name)
 	}
 	backup, err := store.Get(list[0].ID)
-	if err != nil || string(backup.LEDs()) != `[{"hmin":0.1}]` || backup.Count != 1 {
+	if err != nil || string(backup.Config["leds"]) != `[{"hmin":0.1}]` || backup.Count != 1 {
 		t.Fatalf("got %+v, %v", backup, err)
 	}
 	if info, _ := os.Stat(store.path(list[0].ID)); info.Mode().Perm() != 0o600 {
@@ -51,7 +51,7 @@ func TestRejectsForeignIDsAndEmptyLayouts(t *testing.T) {
 			t.Fatalf("%q: %v", id, err)
 		}
 	}
-	if store.Save("empty", config(`[]`)) == nil || store.Save("none", nil) == nil {
-		t.Fatal("saved a backup without a layout")
+	if store.Save("empty", 0, config(`[]`)) == nil {
+		t.Fatal("saved a backup without LEDs")
 	}
 }

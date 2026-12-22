@@ -4,6 +4,7 @@ import type { Layout } from "@/domain/types";
 import { ActivateDialog } from "@/features/device/ActivateDialog";
 import { BackupsDialog } from "@/features/device/BackupsDialog";
 import { StateBadge } from "@/features/device/DeviceSection";
+import { WledDialog } from "@/features/device/WledDialog";
 import { RunBar } from "@/features/shared/RunBar";
 import { Button } from "@/ui/Button";
 import { Segmented } from "@/ui/Segmented";
@@ -94,7 +95,7 @@ export function EditorPage() {
   const [dialog, setDialog] = useState<"import" | "export" | "backups" | null>(null);
   const [activating, setActivating] = useState<Layout | null>(null);
   const [comparing, setComparing] = useState(false);
-  const { layout, layoutDraft, layoutDirty, layouts, device, saving } = editor;
+  const { layout, layoutDraft, layoutDirty, layouts, device, wled, saving } = editor;
   const close = () => setDialog(null);
   const activate = (item: Layout) => {
     device.activate.reset();
@@ -161,6 +162,7 @@ export function EditorPage() {
           onBackups={showBackups}
         />
       )}
+      {wled.open && <WledDialog wled={wled} />}
       {dialog === "export" && (
         <ExportDialog name={layout.name} leds={editor.leds} checks={editor.checks} onClose={close} />
       )}

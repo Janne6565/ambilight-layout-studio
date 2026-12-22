@@ -1,4 +1,4 @@
-// Package backup keeps what ran on HyperHDR before the studio changed it.
+// Package backup keeps the configuration of a device from before the studio changed it.
 package backup
 
 import (
@@ -17,7 +17,6 @@ import (
 )
 
 const (
-	directory = "backups"
 	extension = ".json"
 	idFormat  = "20060102T150405.000000"
 	keep      = 50
@@ -32,19 +31,17 @@ var validID = regexp.MustCompile(`^\d{8}T\d{6}\.\d{6}$`)
 type Info struct {
 	ID        string    `json:"id"`
 	CreatedAt time.Time `json:"createdAt"`
-	// Name is the layout that was running, as far as the studio knew it.
-	Name  string `json:"name"`
-	Count int    `json:"count"`
+	// Name tells backups apart, such as the layout that was running.
+	Name string `json:"name"`
+	// Count is the number of LEDs.
+	Count int `json:"count"`
 }
 
-// Backup holds the complete configuration as a safety net. Only its layout is ever restored.
+// Backup holds the complete configuration as a safety net. Only a part of it is ever restored.
 type Backup struct {
 	Info
 	Config map[string]json.RawMessage `json:"config"`
 }
-
-// LEDs returns the layout exactly as HyperHDR had it.
-func (b Backup) LEDs() json.RawMessage { return b.Config["leds"] }
 
 // Store keeps backups as files.
 type Store struct {
@@ -52,23 +49,21 @@ type Store struct {
 	now func() time.Time
 }
 
-// Open prepares the backup directory.
-func Open(dataDir string) (*Store, error) {
-	dir := filepath.Join(dataDir, directory)
+// Open prepares a backup directory. Every device needs its own.
+func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("create backup directory: %w", err)
 	}
 	return &Store{dir: dir, now: time.Now}, nil
 }
 
-// Save writes a backup of a HyperHDR configuration.
-func (s *Store) Save(name string, config map[string]json.RawMessage) error {
-	var leds []json.RawMessage
-	if err := json.Unmarshal(config["leds"], &leds); err != nil || len(leds) == 0 {
-		return errors.New("the configuration contains no layout")
+// Save writes a backup of a configuration with count LEDs.
+func (s *Store) Save(name string, count int, config map[string]json.RawMessage) error {
+	if count < 1 {
+		return errors.New("the configuration contains no LEDs")
 	}
 	now := s.now().UTC()
-	backup := Backup{Info{ID: now.Format(idFormat), CreatedAt: now, Name: name, Count: len(leds)}, config}
+	backup := Backup{Info{ID: now.Format(idFormat), CreatedAt: now, Name: name, Count: count}, config}
 	data, err := json.Marshal(backup)
 	if err != nil {
 		return fmt.Errorf("encode backup: %w", err)
@@ -133,7 +128,7 @@ func (s *Store) ids() ([]string, error) {
 	return ids, nil
 }
 
-// prune removes old backups, but never the very first one: it holds the layout from before the studio.
+// prune removes old backups, but never the very first one: it holds the state from before the studio.
 func (s *Store) prune() error {
 	ids, err := s.ids()
 	if err != nil {

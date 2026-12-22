@@ -3,6 +3,7 @@ import { useStudio } from "@/app/StudioProvider";
 import { useToast } from "@/app/Toast";
 import { addSegment, checkSetup, resizeCentered, setupLeds, updateSegment } from "@/domain/setup";
 import type { Segment, Setup, Side } from "@/domain/types";
+import { useWled } from "@/features/device/useWled";
 import type { Run } from "@/features/shared/StripParts";
 
 export type SetupTab = "segments" | "wiring";
@@ -18,6 +19,7 @@ function useViewOptions() {
 export function useSetupLogic() {
   const studio = useStudio();
   const toast = useToast();
+  const wled = useWled();
   const { setupDraft } = studio;
   const draft = setupDraft.value;
   const view = useViewOptions();
@@ -65,6 +67,7 @@ export function useSetupLogic() {
   return {
     ...studio,
     toast,
+    wled,
     draft,
     view,
     tab,

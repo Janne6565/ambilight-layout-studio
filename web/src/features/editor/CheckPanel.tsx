@@ -1,19 +1,38 @@
 import { formatNumber } from "@/domain/format";
 import { presentCount, wiredSegments } from "@/domain/setup";
-import { Button } from "@/ui/Button";
+import { checkItems } from "@/features/device/checkItems";
 import { CheckList } from "@/ui/CheckList";
 import { NumberField } from "@/ui/Field";
 import { Section } from "@/ui/Section";
 import { Table } from "@/ui/Table";
 import type { Editor } from "./useEditorLogic";
 
+/** The number WLED reports. Without a connection it can be typed in. */
+function WledCount({ editor }: { readonly editor: Editor }) {
+  const { wled, workspace, setWledCount } = editor;
+  if (wled.current) {
+    return (
+      <div className="flex-1">
+        <div className="num font-medium text-[30px]/none text-white">{wled.current.total}</div>
+        <div className="mt-1 text-[12px] text-muted">in WLED</div>
+      </div>
+    );
+  }
+  return (
+    <NumberField
+      label="Soll laut WLED"
+      className="w-[112px]"
+      value={workspace.wledCount}
+      min={1}
+      max={5000}
+      onChange={setWledCount}
+      onClear={() => setWledCount(null)}
+    />
+  );
+}
+
 export function CheckPanel({ editor }: { readonly editor: Editor }) {
-  const { leds, checks, workspace, setWledCount } = editor;
-  const items = checks.map(({ level, text, leds: affected }) => ({
-    level,
-    text,
-    action: affected && <Button onClick={() => editor.select(affected)}>LEDs auswählen</Button>,
-  }));
+  const { leds, checks, wled, select } = editor;
   return (
     <Section title="Prüfung">
       <div className="flex items-start gap-3">
@@ -21,17 +40,9 @@ export function CheckPanel({ editor }: { readonly editor: Editor }) {
           <div className="num font-medium text-[30px]/none text-white">{leds.length}</div>
           <div className="mt-1 text-[12px] text-muted">LEDs gesamt</div>
         </div>
-        <NumberField
-          label="Soll laut WLED"
-          className="w-[112px]"
-          value={workspace.wledCount}
-          min={1}
-          max={5000}
-          onChange={setWledCount}
-          onClear={() => setWledCount(null)}
-        />
+        <WledCount editor={editor} />
       </div>
-      <CheckList items={items} />
+      <CheckList items={checkItems(checks, wled, select)} />
     </Section>
   );
 }

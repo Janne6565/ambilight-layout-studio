@@ -21,7 +21,13 @@ directory, readable only by the service user, because they contain the whole Hyp
 the very first one are kept, and only their layout is ever restored.
 
 Nothing is written to HyperHDR without a click on "Aktiv setzen" or "Wiederherstellen". Reload open tabs of the HyperHDR
-web interface afterwards, otherwise their next save brings the old layout back. The studio does not talk to WLED yet.
+web interface afterwards, otherwise their next save brings the old layout back.
+
+The studio also reads pins, LED counts and directions from WLED and compares them with the setup. "In WLED angleichen"
+backs up the WLED configuration to `backups/wled/`, changes only the outputs and reads the result back. An output keeps
+its colour order and LED type, a new one takes them from the output it replaces. WLED applies the change without a
+restart. Written against the source of WLED 16.0.1. Outputs with more than one pin and network outputs are shown, but
+never changed.
 
 ## Install on a Raspberry Pi (64 bit)
 
@@ -43,7 +49,8 @@ Run `bash install.sh` again to update. If the new version does not answer, the s
 | `STUDIO_PUBLIC_URL` | `http://localhost:8097` | Address in the browser, also the base of the redirect URI |
 | `STUDIO_ADDR` | `:8097` | Listen address |
 | `STUDIO_DATA_DIR` | `~/.local/share/ambilight-studio` | Layouts, daily snapshots, session key |
-| `STUDIO_HYPERHDR_URL` | `http://127.0.0.1:8090` | HyperHDR, for the live picture |
+| `STUDIO_HYPERHDR_URL` | `http://127.0.0.1:8090` | HyperHDR |
+| `STUDIO_WLED_URL` | | WLED, for example `http://wled.local`. Without it the LED count is typed in by hand |
 | `STUDIO_AUTH_MODE` | `oidc` | `none` turns the login off and only works on a loopback address |
 | `STUDIO_OIDC_ISSUER` | | Issuer URL of the OpenID Connect provider |
 | `STUDIO_OIDC_CLIENT_ID` | `ambilight-studio` | Public client, authorization code flow with PKCE |

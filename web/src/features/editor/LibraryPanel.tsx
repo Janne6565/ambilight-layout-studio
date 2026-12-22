@@ -3,7 +3,7 @@ import { formatDate } from "@/domain/format";
 import { compileLayout, createLayout, modeText } from "@/domain/layout";
 import { totalLeds } from "@/domain/setup";
 import type { Layout } from "@/domain/types";
-import { DeviceSection, StateBadge } from "@/features/device/DeviceSection";
+import { DeviceSection, StateBadge, WledSection } from "@/features/device/DeviceSection";
 import { cn } from "@/lib/cn";
 import { Button } from "@/ui/Button";
 import { Hint, Section } from "@/ui/Section";
@@ -62,6 +62,7 @@ export function LibraryPanel({ editor, onActivate, onBackups }: LibraryPanelProp
   return (
     <>
       <DeviceSection device={editor.device} onBackups={onBackups} />
+      <WledSection wled={editor.wled} />
       <Section>
         <div className="flex gap-1.5">
           <Button className="flex-1" disabled={saving} onClick={() => void editor.saveCopy()}>

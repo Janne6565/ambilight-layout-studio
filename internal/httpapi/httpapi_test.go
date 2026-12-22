@@ -11,6 +11,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -23,6 +24,7 @@ import (
 	"github.com/Janne6565/ambilight-layout-studio/internal/config"
 	"github.com/Janne6565/ambilight-layout-studio/internal/hyperhdr"
 	"github.com/Janne6565/ambilight-layout-studio/internal/store"
+	"github.com/Janne6565/ambilight-layout-studio/internal/wled"
 )
 
 const (
@@ -106,7 +108,7 @@ func newStudio(t *testing.T, issuer string) *studio {
 	if err != nil {
 		t.Fatal(err)
 	}
-	backups, err := backup.Open(dataDir)
+	backups, err := backup.Open(filepath.Join(dataDir, "backups"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +117,10 @@ func newStudio(t *testing.T, issuer string) *studio {
 		t.Fatal(err)
 	}
 	assets := fstest.MapFS{"index.html": {Data: []byte("app")}, "assets/a.js": {Data: []byte("js")}}
-	server.Config.Handler = New(storage, authenticator, hyperhdr.New(publicURL, dataDir), backups, assets, "test").Handler()
+	server.Config.Handler = New(Services{
+		Store: storage, Auth: authenticator, HyperHDR: hyperhdr.New(publicURL, dataDir), HyperHDRBackups: backups,
+		WLED: wled.New(publicURL), WLEDBackups: backups, Assets: assets, Version: "test",
+	}).Handler()
 	server.Start()
 	t.Cleanup(server.Close)
 	jar, _ := cookiejar.New(nil)
@@ -221,7 +226,7 @@ func TestLivePictureNeedsBothLogins(t *testing.T) {
 	}
 }
 
-func TestChangingHyperHDRIsGuarded(t *testing.T) {
+func TestChangingDevicesIsGuarded(t *testing.T) {
 	studio := newStudio(t, newProvider(t, group).URL)
 	send := func(method, path, body, origin string) int {
 		request, _ := http.NewRequest(method, studio.URL+path, strings.NewReader(body))
@@ -239,6 +244,10 @@ func TestChangingHyperHDRIsGuarded(t *testing.T) {
 	if status := send(http.MethodPut, layout, good, ""); status != http.StatusUnauthorized {
 		t.Fatalf("without a login: %d", status)
 	}
+	const outputs = "/api/wled/outputs"
+	if status := send(http.MethodPut, outputs, `{}`, ""); status != http.StatusUnauthorized {
+		t.Fatalf("without a login: %d", status)
+	}
 	studio.get(t, "/auth/login")
 	for _, test := range []struct {
 		method, path, body, origin string
@@ -248,6 +257,9 @@ func TestChangingHyperHDRIsGuarded(t *testing.T) {
 		{http.MethodPut, layout, `{"leds":[{"hmin":0,"hmax":2,"vmin":0,"vmax":1,"group":0}]}`, "", http.StatusUnprocessableEntity},
 		{http.MethodPut, layout, good, "", http.StatusConflict},
 		{http.MethodPost, "/api/hyperhdr/backups/20260101T000000.000000/restore", `{}`, "", http.StatusNotFound},
+		{http.MethodPut, outputs, `{"outputs":[{"gpio":16,"count":1,"reversed":false}]}`, "http://evil.example", http.StatusForbidden},
+		{http.MethodPut, outputs, `{"outputs":[{"gpio":16,"count":0,"reversed":false}]}`, "", http.StatusUnprocessableEntity},
+		{http.MethodPost, "/api/wled/backups/20260101T000000.000000/restore", `{}`, "", http.StatusNotFound},
 	} {
 		if status := send(test.method, test.path, test.body, test.origin); status != test.status {
 			t.Errorf("%s %s %s: got %d, want %d", test.method, test.path, test.body, status, test.status)

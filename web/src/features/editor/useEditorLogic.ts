@@ -7,6 +7,7 @@ import { compileLayout } from "@/domain/layout";
 import { setManualZones } from "@/domain/rebuild";
 import type { Layout, Led, Zone } from "@/domain/types";
 import { useDevice } from "@/features/device/useDevice";
+import { useWled } from "@/features/device/useWled";
 import type { Run } from "@/features/shared/StripParts";
 import { averageColor } from "./picture";
 import { useLiveColors } from "./useLiveColors";
@@ -41,6 +42,7 @@ export function useEditorLogic() {
   const studio = useStudio();
   const toast = useToast();
   const device = useDevice();
+  const wled = useWled();
   const { setup, workspace, layoutDraft, layouts } = studio;
   const layout = layoutDraft.value;
   const view = useViewOptions();
@@ -51,7 +53,7 @@ export function useEditorLogic() {
 
   const leds = useMemo(() => compileLayout(setup, layout), [setup, layout]);
   const runs = useMemo(() => runsOf(leds), [leds]);
-  const checks = useMemo(() => checkLayout(leds, workspace.wledCount), [leds, workspace.wledCount]);
+  const checks = useMemo(() => checkLayout(leds, wled.count, wled.differing === 0), [leds, wled.count, wled.differing]);
   const covered = useMemo(() => coverage(leds), [leds]);
   const colors = useMemo(() => {
     const image = picture.picture;
@@ -102,6 +104,7 @@ export function useEditorLogic() {
   return {
     ...studio,
     device,
+    wled,
     layout,
     view,
     picture,

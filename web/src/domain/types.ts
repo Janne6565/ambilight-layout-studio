@@ -119,4 +119,6 @@ export interface LayoutCheck {
   readonly text: string;
   /** LED indices the check is about. */
   readonly leds?: readonly number[];
+  /** The outputs in WLED are the problem. */
+  readonly wled?: boolean;
 }
