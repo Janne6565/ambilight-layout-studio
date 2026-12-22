@@ -29,16 +29,21 @@ export function BackupList({ queryKey, load, restore, disabled }: BackupListProp
       {restore.error && <Notice>{restore.error.message}</Notice>}
       {backups.isPending && <p>Lade Sicherungen …</p>}
       {backups.data?.length === 0 && <p>Noch keine Sicherung vorhanden.</p>}
-      <ul className="flex flex-col">
+      <ul className="flex flex-col gap-1.5">
         {backups.data?.map((backup) => (
-          <li key={backup.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-line border-t py-2">
-            <span className="num w-[140px]">{formatDate(backup.createdAt)}</span>
+          <li
+            key={backup.id}
+            className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 rounded-[22px] bg-tile py-2 pr-2 pl-4.5"
+          >
             <span className="wrap-anywhere min-w-0 flex-[1_1_180px]">
-              {backup.name}
-              <span className="block text-[12px] text-muted">{leds(backup.count)}</span>
+              <span className="block font-semibold">{backup.name}</span>
+              <span className="block text-[13px] text-dim">
+                {formatDate(backup.createdAt)}, {leds(backup.count)}
+              </span>
             </span>
             <Button
               variant={asking === backup.id ? "primary" : "default"}
+              className={asking === backup.id ? "font-semibold" : "bg-high"}
               disabled={disabled || restore.isPending}
               loading={restore.isPending && restore.variables === backup.id}
               onClick={() => run(backup)}

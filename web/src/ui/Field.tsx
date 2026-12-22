@@ -1,11 +1,17 @@
 import { CircleAlert } from "lucide-react";
-import { type InputHTMLAttributes, type KeyboardEvent, type ReactNode, useState } from "react";
+import { type ChangeEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, useState } from "react";
 import { formatNumber, parseNumber } from "@/domain/format";
 import { clamp } from "@/domain/geometry";
 import { cn } from "@/lib/cn";
 
 export const inputClass =
-  "h-[30px] w-full min-w-0 rounded-[3px] border border-edge bg-ground px-2 font-medium text-[13px] text-white placeholder:text-faint hover:border-edge-strong pointer-coarse:h-11";
+  "h-11 w-full min-w-0 rounded-[14px] bg-well px-3.5 font-semibold text-ink placeholder:font-normal placeholder:text-faint";
+
+export const textAreaClass =
+  "scroll-thin w-full resize-y whitespace-pre rounded-[20px] bg-well p-4 font-mono text-[12.5px]/[1.5] text-[#e4e0dc] placeholder:text-faint";
+
+const boxClass =
+  "outline-offset-2 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-accent aria-invalid:outline-2 aria-invalid:outline-bad";
 
 interface LabelProps {
   readonly text: ReactNode;
@@ -16,7 +22,7 @@ interface LabelProps {
 export function Label({ text, children, className }: LabelProps) {
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: the control is passed as children
-    <label className={cn("flex min-w-0 flex-col gap-1 text-[12px] text-muted", className)}>
+    <label className={cn("flex min-w-0 flex-col gap-1.5 text-[13px] text-muted", className)}>
       <span>{text}</span>
       {children}
     </label>
@@ -53,6 +59,9 @@ export interface NumberFieldProps {
   readonly step?: number;
   readonly computed?: boolean;
   readonly placeholder?: string;
+  /** Second name, shown at the right edge of the label. */
+  readonly code?: string;
+  readonly title?: string;
   readonly className?: string;
 }
 
@@ -60,8 +69,8 @@ export interface NumberFieldProps {
  * Takes a value over on Enter or when leaving the field, not on every keystroke: typing 48 must not
  * shorten a strip to 4 LEDs in between.
  */
-export function NumberField(props: NumberFieldProps) {
-  const { label, value, onChange, onClear, decimals = 0, min = -9999, max = 9999, step = 1 } = props;
+function useNumberInput(props: NumberFieldProps) {
+  const { value, onChange, onClear, decimals = 0, min = -9999, max = 9999, step = 1 } = props;
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const shown = value === null ? "" : formatNumber(value, decimals);
@@ -100,68 +109,98 @@ export function NumberField(props: NumberFieldProps) {
     reset();
   };
 
+  const input = {
+    inputMode: "decimal",
+    value: draft ?? shown,
+    placeholder: props.placeholder,
+    readOnly: props.computed,
+    "aria-invalid": error !== null,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      setDraft(event.target.value);
+      setError(null);
+    },
+    onBlur: commit,
+    onKeyDown: handleKey,
+  } as const;
+  return { input, error };
+}
+
+function FieldError({ text }: { readonly text: string }) {
   return (
-    <Label text={label} className={props.className}>
-      <input
-        inputMode="decimal"
-        value={draft ?? shown}
-        placeholder={props.placeholder}
-        readOnly={props.computed}
-        aria-invalid={error !== null}
-        onChange={(event) => {
-          setDraft(event.target.value);
-          setError(null);
-        }}
-        onBlur={commit}
-        onKeyDown={handleKey}
-        className={cn(
-          inputClass,
-          "num",
-          props.computed && "border-dashed bg-sheet text-ink",
-          error && "border-2 border-white px-[7px]",
-        )}
-      />
-      {props.computed && <span>berechnet</span>}
-      {error && (
-        <span role="alert" className="flex gap-1 font-medium text-white">
-          <CircleAlert aria-hidden size={14} className="mt-px shrink-0" />
-          {error}
-        </span>
-      )}
-    </Label>
+    <span role="alert" className="flex gap-1 font-medium text-[12.5px] text-bad">
+      <CircleAlert aria-hidden size={14} className="mt-px shrink-0" />
+      {text}
+    </span>
+  );
+}
+
+const bareInputClass = "w-full min-w-0 bg-transparent font-semibold text-[16px] text-ink outline-none";
+
+/** Number in a box, with its name above it. */
+export function NumberField(props: NumberFieldProps) {
+  const { input, error } = useNumberInput(props);
+  return (
+    <label
+      title={props.title}
+      className={cn("flex min-w-0 flex-col rounded-2xl bg-well px-3.5 pt-[9px] pb-[7px]", boxClass, props.className)}
+    >
+      <span className="flex justify-between text-[12.5px] text-muted">
+        {props.label}
+        {props.code && <span>{props.code}</span>}
+      </span>
+      <input {...input} className={cn(bareInputClass, "py-0.5 placeholder:font-normal placeholder:text-faint")} />
+      {error && <FieldError text={error} />}
+    </label>
+  );
+}
+
+/** Number in one line with its name. */
+export function NumberRow({ className, children, ...props }: NumberFieldProps & { readonly children?: ReactNode }) {
+  const { input, error } = useNumberInput(props);
+  return (
+    <div className={cn("flex min-h-12 flex-col justify-center rounded-2xl bg-well pr-1.5 pl-4", boxClass, className)}>
+      <div className="flex items-center gap-2">
+        <label title={props.title} className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="flex-1 text-dim">{props.label}</span>
+          <input
+            {...input}
+            className={cn(bareInputClass, "h-10 w-16 text-right", props.computed && "text-accent-soft")}
+          />
+        </label>
+        {children}
+      </div>
+      {error && <FieldError text={error} />}
+    </div>
   );
 }
 
 interface SliderProps {
   readonly label: string;
   readonly value: number;
+  /** The segments differ. The slider then stands at the first one's value. */
+  readonly mixed?: boolean;
   readonly unit?: string;
   readonly min: number;
   readonly max: number;
   readonly onChange: (value: number) => void;
 }
 
-export function Slider({ label, value, unit = "", min, max, onChange }: SliderProps) {
-  const text = (
-    <span className="flex justify-between">
-      {label}
-      <span className="num text-white">
-        {formatNumber(value)}
-        {unit}
-      </span>
-    </span>
-  );
+export function Slider({ label, value, mixed, unit = "", min, max, onChange }: SliderProps) {
   return (
-    <Label text={text}>
+    <label className="flex flex-col gap-1.5">
+      <span className="flex justify-between">
+        <span className="text-dim">{label}</span>
+        <span className="font-semibold">{mixed ? "gemischt" : `${formatNumber(value)}${unit}`}</span>
+      </span>
       <input
         type="range"
         min={min}
         max={max}
         value={value}
         onChange={(event) => onChange(event.target.valueAsNumber)}
-        className="h-[22px] w-full accent-ink pointer-coarse:h-10"
+        className="h-6 w-full pointer-coarse:h-10"
       />
-    </Label>
+    </label>
   );
 }
 
@@ -175,10 +214,10 @@ interface SwitchProps {
 
 export function Switch({ label, hint, checked, disabled, onChange }: SwitchProps) {
   return (
-    <label className={cn("flex min-h-[30px] items-center gap-2.5", disabled ? "text-faint" : "cursor-pointer")}>
+    <label className={cn("flex min-h-11 items-center gap-3", disabled ? "text-faint" : "cursor-pointer")}>
       <span className="min-w-0 flex-1">
-        {label}
-        {hint && <span className="block text-[12px] text-muted">{hint}</span>}
+        <span className="block font-medium">{label}</span>
+        {hint && <span className="block text-[13px] text-muted">{hint}</span>}
       </span>
       <input
         type="checkbox"
@@ -187,7 +226,7 @@ export function Switch({ label, hint, checked, disabled, onChange }: SwitchProps
         checked={checked}
         disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
-        className="relative h-5 w-9 shrink-0 appearance-none rounded-full border border-edge-strong bg-ground transition-colors after:absolute after:top-[3px] after:left-[3px] after:size-3 after:rounded-full after:bg-soft after:transition-transform checked:border-ink checked:bg-ink checked:after:translate-x-4 checked:after:bg-ground disabled:opacity-40"
+        className="relative h-7 w-[46px] shrink-0 cursor-[inherit] appearance-none rounded-full bg-high transition-colors after:absolute after:top-1 after:left-1 after:size-5 after:rounded-full after:bg-ink after:transition-transform checked:bg-accent checked:after:translate-x-[18px] checked:after:bg-accent-ink disabled:opacity-40 motion-reduce:transition-none motion-reduce:after:transition-none"
       />
     </label>
   );

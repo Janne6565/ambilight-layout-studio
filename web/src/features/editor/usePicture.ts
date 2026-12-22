@@ -27,7 +27,7 @@ function store(url: string) {
 export function usePicture(screenRatio: number) {
   const toast = useToast();
   const [source, setSource] = useState<PictureSource>("scene");
-  const [scene, setScene] = useState<SceneId>("rainbow");
+  const [scene, setScene] = useState<SceneId>("night");
   const [screenshot, setScreenshot] = useState<Picture | null>(null);
 
   const live = useLivePicture(source === "live");
@@ -63,5 +63,9 @@ export function usePicture(screenRatio: number) {
     if (source === "live") return live.picture;
     return source === "scene" ? scenePicture(scene) : screenshot;
   }, [source, scene, screenshot, live.picture]);
-  return { picture, live, source, setSource, scene, setScene, loadFile };
+  const showScene = (id: SceneId) => {
+    setScene(id);
+    setSource("scene");
+  };
+  return { picture, live, source, setSource, scene, showScene, screenshot, loadFile };
 }

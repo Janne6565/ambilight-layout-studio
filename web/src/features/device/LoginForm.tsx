@@ -23,19 +23,19 @@ export function LoginForm({ onDone }: { readonly onDone?: () => void }) {
     login.mutate(password);
   };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3">
-      <div className="flex items-end gap-2">
-        <Label text="HyperHDR-Passwort" className="flex-1">
+    <form onSubmit={submit} className="flex flex-col gap-2.5 rounded-[22px] bg-tile p-4">
+      <div className="flex flex-wrap items-end gap-2">
+        <Label text="HyperHDR-Passwort" className="flex-[1_1_200px]">
           <TextField type="password" autoComplete="off" value={password} onChange={setPassword} />
         </Label>
-        <Button type="submit" variant="primary" disabled={!password} loading={login.isPending}>
+        <Button type="submit" variant="light" disabled={!password} loading={login.isPending}>
           Anmelden
         </Button>
       </div>
       {login.error && <Notice>{login.error.message}</Notice>}
       <Hint>
-        Das Passwort, mit dem du dich in der HyperHDR-Oberfläche anmeldest. Der Dienst auf dem Pi speichert nur das
-        Zugangstoken, das er dafür bekommt. Nach mehreren falschen Versuchen sperrt HyperHDR die Anmeldung.
+        Der Dienst auf dem Pi speichert nur das Zugangstoken. Nach mehreren falschen Versuchen sperrt HyperHDR die
+        Anmeldung.
       </Hint>
     </form>
   );

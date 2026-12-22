@@ -1,26 +1,51 @@
 @import "tailwindcss";
-@import "@fontsource/ibm-plex-sans/latin-400.css";
-@import "@fontsource/ibm-plex-sans/latin-500.css";
-@import "@fontsource/ibm-plex-sans/latin-600.css";
-@import "@fontsource/ibm-plex-mono/latin-400.css";
-@import "@fontsource/ibm-plex-mono/latin-500.css";
-@import "@fontsource/ibm-plex-mono/latin-600.css";
+@import "@fontsource/figtree/latin-400.css";
+@import "@fontsource/figtree/latin-500.css";
+@import "@fontsource/figtree/latin-600.css";
+@import "@fontsource/figtree/latin-700.css";
+
+@custom-variant narrow (@media (width <= 1080px));
+@custom-variant phone (@media (width <= 560px));
 
 @theme {
-  --font-sans: "IBM Plex Sans", Arial, sans-serif;
-  --font-mono: "IBM Plex Mono", Menlo, monospace;
-  --color-ground: #0a0b0c;
-  --color-panel: #131516;
-  --color-sheet: #17191a;
-  --color-raised: #1f2224;
-  --color-hover: #2b2f32;
-  --color-line: #282b2e;
-  --color-edge: #363a3e;
-  --color-edge-strong: #565c62;
-  --color-ink: #e8eaec;
-  --color-soft: #b3b9be;
-  --color-muted: #a3a9ae;
-  --color-faint: #767c82;
+  --font-sans: "Figtree", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, Menlo, monospace;
+
+  /* Surfaces, from the back to the front */
+  --color-ground: #131214;
+  --color-well: #161518;
+  --color-panel: #1f1e21;
+  --color-sheet: #242327;
+  --color-card: #29282c;
+  --color-control: #2b2a2e;
+  --color-tile: #2f2e33;
+  --color-line: #313035;
+  --color-raised: #39383d;
+  --color-high: #454449;
+  --color-edge: #56545b;
+
+  --color-ink: #f3f1ee;
+  --color-soft: #d6d2ce;
+  --color-dim: #c9c5c1;
+  --color-muted: #b9b5b1;
+  --color-faint: #a9a5a1;
+
+  --color-accent: #ffbd8a;
+  --color-accent-soft: #ffcfa8;
+  --color-accent-wash: #37302b;
+  --color-accent-ink: #1d130c;
+  --color-second: #8fbfff;
+
+  --color-ok: #a9d8b4;
+  --color-ok-wash: #26382b;
+  --color-warn: #f2d27a;
+  --color-warn-soft: #f6e3ae;
+  --color-warn-wash: #35301f;
+  --color-bad: #ff9c8f;
+  --color-bad-soft: #ffb4a9;
+  --color-bad-wash: #3b2726;
+
+  --shadow-pop: 0 24px 60px rgb(0 0 0 / 55%);
 }
 
 @layer base {
@@ -28,21 +53,35 @@
     color-scheme: dark;
   }
   body {
-    @apply bg-ground font-sans text-[13px]/[1.4] text-ink;
+    @apply bg-ground font-sans text-[14px]/[1.4] text-ink tabular-nums;
   }
   :focus-visible {
-    outline: 2px solid #fff;
-    outline-offset: 1px;
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  /* Chrome also outlines an SVG after a click, not only with the keyboard. */
+  svg:focus:not(:focus-visible) {
+    outline: none;
+  }
+  button:disabled {
+    opacity: 0.4;
   }
   button:not(:disabled) {
     cursor: pointer;
+  }
+  button:hover:not(:disabled),
+  a:hover {
+    filter: brightness(1.15);
+  }
+  input[type="range"] {
+    accent-color: var(--color-accent);
   }
   svg text {
     user-select: none;
   }
 }
 
-@utility num {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
+@utility scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #45444a transparent;
 }

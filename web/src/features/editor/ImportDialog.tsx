@@ -4,10 +4,9 @@ import { parseLayout } from "@/domain/exchange";
 import { formatNumber, leds, uniqueName } from "@/domain/format";
 import { directionText } from "@/domain/geometry";
 import { totalLeds } from "@/domain/setup";
-import { cn } from "@/lib/cn";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
-import { inputClass, Label, TextField } from "@/ui/Field";
+import { Label, TextField, textAreaClass } from "@/ui/Field";
 import { FileButton } from "@/ui/FileButton";
 import { Hint, Notice } from "@/ui/Section";
 import type { Editor } from "./useEditorLogic";
@@ -84,30 +83,39 @@ export function ImportDialog(props: ImportDialogProps) {
   const blocked = !parsed?.ok || !logic.name.trim() || editor.saving;
   return (
     <Dialog title="Layout importieren" onClose={onClose}>
-      <Label text="JSON aus HyperHDR einfügen">
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="light"
+          className="flex-[1_1_180px]"
+          loading={editor.device.status.isFetching}
+          onClick={() => void logic.loadFromDevice()}
+        >
+          Aus HyperHDR laden
+        </Button>
+        <FileButton
+          accept=".json,.txt,application/json"
+          className="flex-[1_1_180px]"
+          onPick={(file) => void logic.loadFile(file)}
+        >
+          Datei wählen
+        </FileButton>
+      </div>
+      <Label text="Oder JSON aus HyperHDR einfügen">
         <textarea
           value={logic.text}
           onChange={(event) => logic.setText(event.target.value)}
           placeholder={PLACEHOLDER}
           spellCheck={false}
-          className={cn(inputClass, "num h-[180px] resize-y p-2.5 text-[12px] pointer-coarse:h-[180px]")}
+          rows={6}
+          className={textAreaClass}
         />
       </Label>
-      <div className="flex flex-wrap items-end gap-2">
-        <Button loading={editor.device.status.isFetching} onClick={() => void logic.loadFromDevice()}>
-          Aus HyperHDR laden
-        </Button>
-        <FileButton accept=".json,.txt,application/json" onPick={(file) => void logic.loadFile(file)}>
-          Datei wählen
-        </FileButton>
-        <Label text="Name" className="flex-[1_1_200px]">
-          <TextField value={logic.name} onChange={logic.setName} />
-        </Label>
-      </div>
       {parsed && !parsed.ok && <Notice>{parsed.error}</Notice>}
       {parsed?.ok && detected && (
-        <div className="flex flex-col gap-1 rounded-[3px] border border-edge bg-ground p-3">
-          <strong className="font-semibold text-white">{leds(logic.count)} erkannt</strong>
+        <div className="flex flex-col gap-0.5 rounded-[20px] bg-tile px-4.5 py-3.5 text-[13px] text-dim">
+          <strong className="font-semibold text-[14px] text-ink">
+            {leds(logic.count)} erkannt{fits && ", passt zum Aufbau"}
+          </strong>
           {detected.setup.segments.map((segment) => (
             <div key={segment.id}>
               {segment.name}: {leds(segment.count)}, {directionText(segment.side, segment.reversed)}, etwa{" "}
@@ -115,9 +123,7 @@ export function ImportDialog(props: ImportDialogProps) {
             </div>
           ))}
           {parsed.notes.map((note) => (
-            <div key={note} className="text-soft">
-              {note}
-            </div>
+            <div key={note}>{note}</div>
           ))}
         </div>
       )}
@@ -128,23 +134,30 @@ export function ImportDialog(props: ImportDialogProps) {
             : `Der aktuelle Aufbau hat ${leds(totalLeds(editor.setup))}. Das Layout braucht deshalb einen eigenen Aufbau.`}
         </Notice>
       )}
+      <Label text="Name">
+        <TextField value={logic.name} onChange={logic.setName} />
+      </Label>
       <div className="flex flex-wrap gap-2">
         <Button
-          variant={!parsed?.ok || fits ? "primary" : "default"}
+          size="large"
+          className="flex-[1_1_220px]"
+          variant={!parsed?.ok || fits ? "primary" : "raised"}
           disabled={blocked || !sameCount}
           onClick={() => void logic.importHere()}
         >
           In diesen Aufbau importieren
         </Button>
         <Button
-          variant={parsed?.ok && !fits ? "primary" : "default"}
+          size="large"
+          className="flex-[1_1_220px]"
+          variant={parsed?.ok && !fits ? "primary" : "raised"}
           disabled={blocked}
           onClick={() => void logic.importWithSetup()}
         >
           Mit eigenem Aufbau importieren
         </Button>
       </div>
-      <Hint>Die Zahlen werden unverändert übernommen, bis du ein Segment im Generator änderst.</Hint>
+      <Hint>Die Zahlen werden unverändert übernommen, bis du ein Segment in der Abtastung änderst.</Hint>
     </Dialog>
   );
 }

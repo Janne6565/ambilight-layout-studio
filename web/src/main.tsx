@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "@/app/App";
 import { ToastProvider } from "@/app/Toast";
+import { ComparePage } from "@/features/compare/ComparePage";
 import { EditorPage } from "@/features/editor/EditorPage";
 import { SetupPage } from "@/features/setup/SetupPage";
 import "./index.css";
@@ -15,6 +16,7 @@ const root = createRootRoute({
 const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: "/", component: EditorPage }),
   createRoute({ getParentRoute: () => root, path: "/aufbau", component: SetupPage }),
+  createRoute({ getParentRoute: () => root, path: "/vergleichen", component: ComparePage }),
   createRoute({
     getParentRoute: () => root,
     path: "$",

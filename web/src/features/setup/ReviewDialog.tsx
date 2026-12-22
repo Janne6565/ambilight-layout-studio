@@ -14,32 +14,37 @@ import type { Layout, Setup } from "@/domain/types";
 import { viewBoxFor } from "@/features/shared/StripParts";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
-import { Badge, Notice } from "@/ui/Section";
+import { Notice } from "@/ui/Section";
 import { Segmented } from "@/ui/Segmented";
 import { LedDot } from "./SetupCanvas";
 import type { SetupEditor } from "./useSetupLogic";
 
 const CHOICES = (Object.keys(REBUILD_TEXT) as RebuildChoice[]).map((value) => ({ value, text: REBUILD_TEXT[value] }));
 
-function Preview({ title, setup }: { readonly title: string; readonly setup: Setup }) {
+interface PreviewProps {
+  readonly title: string;
+  readonly setup: Setup;
+  readonly color?: string;
+}
+
+function Preview({ title, setup, color }: PreviewProps) {
   const dots = useMemo(() => setupLeds(setup), [setup]);
   const { screen } = setup;
   return (
-    <figure className="min-w-0 rounded-[3px] border border-edge bg-ground p-3">
-      <figcaption className="flex items-baseline gap-2.5">
-        <strong className="flex-1 font-semibold text-white">{title}</strong>
-        <span className="num font-medium text-[26px]/none text-white">{totalLeds(setup)}</span>
-        <span className="text-[12px] text-muted">LEDs</span>
+    <figure className="min-w-0 rounded-3xl bg-well p-3.5">
+      <figcaption className="flex justify-between font-semibold">
+        {title}
+        <span className="font-medium text-muted">{leds(totalLeds(setup))}</span>
       </figcaption>
       <svg
-        viewBox={viewBoxFor(screen, dots, { x: 14, y: 26 })}
+        viewBox={viewBoxFor(screen, dots, { x: 16, y: 24 })}
         role="img"
         aria-label={title}
-        className="mt-2 h-[190px] w-full"
+        className="block h-[190px] w-full"
       >
-        <rect width={screen.width} height={screen.height} fill="#17191a" stroke="#7c8389" strokeWidth={0.6} />
+        <rect width={screen.width} height={screen.height} rx={4} fill="#2b2a2e" />
         {dots.map((led) => (
-          <LedDot key={`${led.segmentId}${led.k}`} led={led} />
+          <LedDot key={`${led.segmentId}${led.k}`} led={led} color={color} />
         ))}
       </svg>
     </figure>
@@ -70,13 +75,22 @@ function LayoutChoice(props: LayoutChoiceProps) {
   const { layout, choice, onChange } = props;
   const asks = customZoneCount(layout) > 0;
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[3px] border border-edge px-3 py-2.5">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-[22px] bg-tile py-3.5 pr-3.5 pl-4.5">
       <div className="min-w-0 flex-[1_1_260px]">
-        <strong className="wrap-anywhere font-semibold text-white">{layout.name}</strong>
-        <div className="text-[12px] text-soft">{choiceText(props)}</div>
+        <div className="wrap-anywhere font-semibold">{layout.name}</div>
+        <div className="text-[13px] text-dim">{choiceText(props)}</div>
       </div>
-      <Badge solid={asks}>{asks ? "Bitte prüfen" : "Automatisch"}</Badge>
-      {asks && <Segmented label={layout.name} options={CHOICES} value={choice} onChange={onChange} />}
+      {asks ? (
+        <Segmented
+          label={layout.name}
+          options={CHOICES}
+          value={choice}
+          onChange={onChange}
+          className="bg-[#1b1a1d] *:px-3.5"
+        />
+      ) : (
+        <span className="font-semibold text-[13px] text-ok">Automatisch</span>
+      )}
     </div>
   );
 }
@@ -105,22 +119,22 @@ export function ReviewDialog({ editor, onClose }: ReviewDialogProps) {
     if (await editor.replace(next, message, open.id)) onClose();
   };
   return (
-    <Dialog title="Umbau prüfen" wide onClose={onClose}>
+    <Dialog title="Umbau prüfen" className="max-w-[860px]" onClose={onClose}>
       {errors.length > 0 && (
         <Notice>
           <strong>Noch nicht übernehmbar.</strong> {errors.map((error) => error.text).join(" ")}
         </Notice>
       )}
-      <div className="grid grid-cols-2 gap-4 max-[640px]:grid-cols-1">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-3">
         <Preview title="Vorher" setup={before} />
-        <Preview title="Nachher" setup={after} />
+        <Preview title="Nachher" setup={after} color="#ffbd8a" />
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] text-left text-[12px]">
+        <table className="w-full min-w-[480px] text-left">
           <thead className="text-muted">
-            <tr className="border-line border-b">
+            <tr>
               {["Geändert", "Vorher", "Nachher"].map((text) => (
-                <th key={text} scope="col" className="py-1.5 pr-3 font-normal">
+                <th key={text} scope="col" className="pr-3 pb-2 font-medium first:w-[24%]">
                   {text}
                 </th>
               ))}
@@ -128,12 +142,12 @@ export function ReviewDialog({ editor, onClose }: ReviewDialogProps) {
           </thead>
           <tbody>
             {describeChanges(before, after).map((row) => (
-              <tr key={row.name} className="border-line border-b align-top last:border-b-0">
-                <th scope="row" className="py-1.5 pr-3 font-semibold text-white">
+              <tr key={row.name} className="border-raised border-t align-top *:py-2.5">
+                <th scope="row" className="pr-3 font-semibold">
                   {row.name}
                 </th>
-                <td className="py-1.5 pr-3">{row.before}</td>
-                <td className="py-1.5">{row.after}</td>
+                <td className="pr-3 text-dim">{row.before}</td>
+                <td>{row.after}</td>
               </tr>
             ))}
           </tbody>
@@ -141,7 +155,7 @@ export function ReviewDialog({ editor, onClose }: ReviewDialogProps) {
       </div>
       {affected && (
         <div className="flex flex-col gap-2">
-          <h2 className="font-semibold text-white">Auswirkung auf die Layouts</h2>
+          <h3 className="font-bold text-[16px]">Auswirkung auf die Layouts</h3>
           {layouts.map((layout) => (
             <LayoutChoice
               key={layout.id}
@@ -154,13 +168,21 @@ export function ReviewDialog({ editor, onClose }: ReviewDialogProps) {
           ))}
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2.5">
-        <p className="flex-[1_1_300px]">
-          Das Übernehmen ändert nur die gespeicherten Daten, HyperHDR und WLED bleiben unverändert.
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="flex-[1_1_260px] text-pretty text-[13px] text-dim">
+          Ändert nur die gespeicherten Daten. WLED gleichst du danach unter Verkabelung an.
           {layoutDirty && " Deine offenen Änderungen am Layout werden dabei mitgespeichert."}
         </p>
-        <Button onClick={onClose}>Weiter bearbeiten</Button>
-        <Button variant="primary" loading={saving} disabled={errors.length > 0} onClick={() => void apply()}>
+        <Button variant="raised" size="large" onClick={onClose}>
+          Weiter bearbeiten
+        </Button>
+        <Button
+          variant="primary"
+          size="large"
+          loading={saving}
+          disabled={errors.length > 0}
+          onClick={() => void apply()}
+        >
           Umbau übernehmen
         </Button>
       </div>

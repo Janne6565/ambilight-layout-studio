@@ -1,14 +1,21 @@
 import type { ReactNode } from "react";
+import { cn } from "@/lib/cn";
 
 interface FileButtonProps {
   readonly accept: string;
   readonly onPick: (file: File) => void;
+  readonly className?: string;
   readonly children: ReactNode;
 }
 
-export function FileButton({ accept, onPick, children }: FileButtonProps) {
+export function FileButton({ accept, onPick, className, children }: FileButtonProps) {
   return (
-    <label className="inline-flex min-h-[30px] cursor-pointer items-center rounded-[3px] border border-edge bg-raised px-2.5 font-medium text-[12.5px] focus-within:outline-2 focus-within:outline-white hover:border-edge-strong hover:bg-hover pointer-coarse:min-h-11">
+    <label
+      className={cn(
+        "relative flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-raised px-4.5 font-semibold outline-offset-2 has-focus-visible:outline-2 has-focus-visible:outline-accent hover:brightness-115",
+        className,
+      )}
+    >
       {children}
       <input
         type="file"

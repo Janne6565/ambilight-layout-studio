@@ -127,13 +127,14 @@ function drawNight(c: Context) {
 }
 
 const SCENES = {
+  night: { name: "Dunkle Szene", draw: drawNight },
   rainbow: { name: "Regenbogen", draw: drawRainbow },
   bars: { name: "Farbbalken", draw: drawBars },
-  night: { name: "Dunkle Szene", draw: drawNight },
 } as const;
 
 export type SceneId = keyof typeof SCENES;
-export const SCENE_OPTIONS = (Object.keys(SCENES) as SceneId[]).map((value) => ({ value, text: SCENES[value].name }));
+export const SCENE_IDS = Object.keys(SCENES) as readonly SceneId[];
+export const sceneName = (id: SceneId) => SCENES[id].name;
 
 const cache = new Map<SceneId, Picture>();
 

@@ -28,7 +28,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
         ref={element}
         popover="manual"
         role="status"
-        className="pointer-events-none fixed inset-x-0 top-auto bottom-6 m-auto w-fit max-w-[80vw] rounded-[3px] bg-ink px-4 py-2.5 font-medium text-ground"
+        className="pointer-events-none fixed inset-x-0 top-auto bottom-6 m-auto w-fit max-w-[80vw] rounded-3xl bg-ink px-5.5 py-3 font-semibold text-[14px] text-ground shadow-[0_12px_40px_rgb(0_0_0/50%)]"
       >
         {toast?.text}
       </div>

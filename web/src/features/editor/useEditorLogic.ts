@@ -34,7 +34,7 @@ function useViewOptions() {
   const [glow, setGlow] = useState(true);
   const [numbers, setNumbers] = useState<NumberMode>("tens");
   const [multi, setMulti] = useState(false);
-  const [dim, setDim] = useState(70);
+  const [dim, setDim] = useState(78);
   return { zones, setZones, flow, setFlow, glow, setGlow, numbers, setNumbers, multi, setMulti, dim, setDim };
 }
 

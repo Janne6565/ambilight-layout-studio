@@ -1,7 +1,7 @@
 import type { Screen, Side } from "./types";
 
 /** Distance between the picture edge and the drawn strip, in cm. */
-export const STRIP_DISTANCE = 7;
+export const STRIP_DISTANCE = 8;
 
 export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 export const round4 = (value: number) => Number(value.toFixed(4)) || 0;

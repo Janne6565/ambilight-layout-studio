@@ -8,13 +8,21 @@ export const checkItems = (
   checks: readonly LayoutCheck[],
   wled: Wled,
   onSelect?: (leds: readonly number[]) => void,
+  buttonClass?: string,
 ): CheckItem[] =>
   checks.map(({ level, text, leds, wled: concernsWled }) => ({
     level,
     text,
     action: concernsWled ? (
-      <Button onClick={wled.show}>WLED-Abgleich öffnen</Button>
+      <Button size="small" className={buttonClass} onClick={wled.show}>
+        WLED-Abgleich öffnen
+      </Button>
     ) : (
-      leds && onSelect && <Button onClick={() => onSelect(leds)}>LEDs auswählen</Button>
+      leds &&
+      onSelect && (
+        <Button size="small" className={buttonClass} onClick={() => onSelect(leds)}>
+          LEDs auswählen
+        </Button>
+      )
     ),
   }));

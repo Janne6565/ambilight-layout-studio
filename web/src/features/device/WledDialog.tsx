@@ -3,23 +3,21 @@ import { getWledBackups } from "@/app/api";
 import { useToast } from "@/app/Toast";
 import { plural } from "@/domain/format";
 import { type OutputComparison, outputText, summarizeOutputs } from "@/domain/wled";
+import { outputTint } from "@/features/shared/StripParts";
+import { cn } from "@/lib/cn";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
-import { Badge, Hint, Notice } from "@/ui/Section";
+import { Hint, Notice } from "@/ui/Section";
 import { BackupList } from "./BackupList";
 import { WLED_BACKUPS_KEY, type Wled } from "./useWled";
 
 const HEAD = ["Ausgang", "Soll laut Aufbau", "Ist in WLED", "Abweichung"] as const;
 
 function Difference({ row, known }: { readonly row: OutputComparison; readonly known: boolean }) {
-  if (!known) return <Badge>Nicht prüfbar</Badge>;
-  if (row.differences.length === 0) return <Badge>Gleich</Badge>;
-  return (
-    <span className="flex flex-wrap items-center gap-1.5">
-      <Badge solid>Abweichung</Badge>
-      {row.differences.join(", ")}
-    </span>
-  );
+  const same = row.differences.length === 0;
+  const text = known ? (same ? "Gleich" : row.differences.join(", ")) : "Nicht prüfbar";
+  const color = !known ? "bg-raised text-soft" : same ? "bg-ok-wash text-ok" : "bg-[#453c20] text-warn-soft";
+  return <span className={cn("inline-block rounded-[14px] px-3 py-1 font-semibold", color)}>{text}</span>;
 }
 
 function ComparisonTable({ wled }: { readonly wled: Wled }) {
@@ -27,10 +25,10 @@ function ComparisonTable({ wled }: { readonly wled: Wled }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[560px] text-left">
-        <thead className="text-[12px] text-muted">
-          <tr className="border-line border-b">
+        <thead className="text-muted">
+          <tr>
             {HEAD.map((text) => (
-              <th key={text} scope="col" className="py-1.5 pr-3 font-normal">
+              <th key={text} scope="col" className="pr-3.5 pb-2 font-medium first:w-[13%]">
                 {text}
               </th>
             ))}
@@ -38,13 +36,20 @@ function ComparisonTable({ wled }: { readonly wled: Wled }) {
         </thead>
         <tbody>
           {wled.rows.map((row) => (
-            <tr key={row.number} className="border-line border-b last:border-b-0">
-              <th scope="row" className="py-2 pr-3 font-semibold text-white">
-                {row.number}
+            <tr key={row.number} className="border-raised border-t *:py-3 *:pr-3.5">
+              <th scope="row" className="font-bold">
+                <span className="flex items-center gap-2">
+                  <span
+                    aria-hidden
+                    className="size-3 rounded-full"
+                    style={{ background: outputTint(row.number - 1) }}
+                  />
+                  {row.number}
+                </span>
               </th>
-              <td className="py-2 pr-3">{row.want ? outputText(row.want) : "nicht vorhanden"}</td>
-              <td className="py-2 pr-3">{row.have ? outputText(row.have) : known ? "nicht vorhanden" : "unbekannt"}</td>
-              <td className="py-2">
+              <td>{row.want ? outputText(row.want) : "nicht vorhanden"}</td>
+              <td>{row.have ? outputText(row.have) : known ? "nicht vorhanden" : "unbekannt"}</td>
+              <td>
                 <Difference row={row} known={known} />
               </td>
             </tr>
@@ -74,13 +79,15 @@ function Adjust({ wled }: { readonly wled: Wled }) {
   };
   if (asking) {
     return (
-      <div className="flex flex-wrap items-center gap-2.5 rounded-[3px] border border-ink px-3 py-2.5">
-        <p className="flex-[1_1_300px]">
+      <div className="flex flex-wrap items-center gap-2.5 rounded-[22px] bg-[#3a2e27] p-4">
+        <p className="flex-[1_1_280px] text-pretty">
           WLED auf {summarizeOutputs(want)} einstellen? Der bisherige Stand wird vorher gesichert, die LEDs können kurz
           flackern.
         </p>
-        <Button onClick={() => setAsking(false)}>Abbrechen</Button>
-        <Button variant="primary" onClick={run}>
+        <Button size="large" className="bg-[#544840]" onClick={() => setAsking(false)}>
+          Abbrechen
+        </Button>
+        <Button variant="primary" size="large" onClick={run}>
           Ja, angleichen
         </Button>
       </div>
@@ -88,15 +95,21 @@ function Adjust({ wled }: { readonly wled: Wled }) {
   }
   const possible = current?.supported && differing > 0 && want.length > 0;
   return (
-    <div className="flex flex-wrap items-center gap-2.5">
-      <p className="flex-[1_1_300px]">
+    <div className="flex flex-wrap items-center gap-2">
+      <p aria-live="polite" className="flex-[1_1_280px] text-pretty text-soft">
         {apply.isPending ? "Sicherung anlegen, Ausgänge übertragen, Ergebnis prüfen …" : noteFor(wled)}
       </p>
-      <Button loading={status.isFetching && !apply.isPending} onClick={() => void status.refetch()}>
+      <Button
+        variant="raised"
+        size="large"
+        loading={status.isFetching && !apply.isPending}
+        onClick={() => void status.refetch()}
+      >
         Neu prüfen
       </Button>
       <Button
         variant="primary"
+        size="large"
         disabled={!possible || restore.isPending}
         loading={apply.isPending}
         onClick={() => setAsking(true)}
@@ -111,7 +124,7 @@ export function WledDialog({ wled }: { readonly wled: Wled }) {
   const { status, apply, restore, setupDirty, close } = wled;
   const busy = apply.isPending || restore.isPending;
   return (
-    <Dialog title="WLED-Abgleich" wide onClose={() => !busy && close()}>
+    <Dialog title="WLED-Abgleich" className="max-w-[820px]" onClose={() => !busy && close()}>
       {status.isPending && <p>Frage WLED nach den Ausgängen …</p>}
       {status.error && <Notice>{status.error.message}</Notice>}
       {apply.error && <Notice>{apply.error.message}</Notice>}
@@ -120,17 +133,19 @@ export function WledDialog({ wled }: { readonly wled: Wled }) {
       )}
       <ComparisonTable wled={wled} />
       <Adjust wled={wled} />
-      <h2 className="font-semibold text-white">Sicherungen von WLED</h2>
-      <Hint>
-        Vor jeder Änderung an WLED sichert das Studio die Einstellungen, auch vor einer Wiederherstellung. Es behält die
-        letzten 50 und immer die allererste. Zurückgespielt werden nur die Ausgänge, nichts anderes.
-      </Hint>
-      <BackupList
-        queryKey={WLED_BACKUPS_KEY}
-        load={getWledBackups}
-        restore={restore}
-        disabled={!wled.current || apply.isPending}
-      />
+      <section className="flex flex-col gap-2.5 border-raised border-t pt-4">
+        <h3 className="font-bold text-[16px]">Sicherungen von WLED</h3>
+        <Hint>
+          Vor jeder Änderung sichert das Studio die Einstellungen, auch vor einer Wiederherstellung. Es behält die
+          letzten 50 und immer die allererste. Zurückgespielt werden nur die Ausgänge.
+        </Hint>
+        <BackupList
+          queryKey={WLED_BACKUPS_KEY}
+          load={getWledBackups}
+          restore={restore}
+          disabled={!wled.current || apply.isPending}
+        />
+      </section>
     </Dialog>
   );
 }

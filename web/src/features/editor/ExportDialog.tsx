@@ -3,10 +3,9 @@ import { useToast } from "@/app/Toast";
 import { exportFileName, exportLayout } from "@/domain/exchange";
 import { leds as ledText } from "@/domain/format";
 import type { LayoutCheck, Led } from "@/domain/types";
-import { cn } from "@/lib/cn";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
-import { inputClass, Label } from "@/ui/Field";
+import { Label, textAreaClass } from "@/ui/Field";
 import { Notice } from "@/ui/Section";
 
 interface ExportDialogProps {
@@ -43,8 +42,8 @@ export function ExportDialog({ name, leds, checks, onClose }: ExportDialogProps)
     }
   };
   return (
-    <Dialog title="Layout exportieren" onClose={onClose}>
-      <p>
+    <Dialog title="Layout exportieren" className="max-w-[560px]" onClose={onClose}>
+      <p className="text-pretty text-soft">
         Lass die „Eingangsposition“ in HyperHDR auf 0 und generiere das Layout dort nicht neu, sonst wird es
         überschrieben.
       </p>
@@ -52,19 +51,13 @@ export function ExportDialog({ name, leds, checks, onClose }: ExportDialogProps)
         <Notice key={error.text}>{error.text}</Notice>
       ))}
       <Label text={`„${name}“, ${ledText(leds.length)}`}>
-        <textarea
-          ref={area}
-          readOnly
-          value={text}
-          spellCheck={false}
-          className={cn(inputClass, "num h-[260px] resize-y whitespace-pre p-2.5 text-[12px] pointer-coarse:h-[260px]")}
-        />
+        <textarea ref={area} readOnly value={text} spellCheck={false} rows={11} className={textAreaClass} />
       </Label>
-      <div className="flex gap-2">
-        <Button variant="primary" className="flex-1" onClick={() => void copy()}>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" size="large" className="flex-[1_1_180px]" onClick={() => void copy()}>
           JSON kopieren
         </Button>
-        <Button className="flex-1" onClick={() => download(name, text)}>
+        <Button variant="raised" size="large" className="flex-[1_1_180px]" onClick={() => download(name, text)}>
           Als Datei herunterladen
         </Button>
       </div>

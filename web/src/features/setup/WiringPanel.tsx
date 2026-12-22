@@ -1,19 +1,19 @@
-import { ArrowDown, ArrowUp, GripVertical, X } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, ChevronUp, Plus, X } from "lucide-react";
 import { type DragEvent, useState } from "react";
 import { leds, newId } from "@/domain/format";
-import { directionText } from "@/domain/geometry";
 import { moveSegment, type OutputRow, outputRows, presentCount, shiftSegment } from "@/domain/setup";
 import type { Output, Segment } from "@/domain/types";
-import { WledSection } from "@/features/device/DeviceSection";
+import { WledCard } from "@/features/device/DevicesMenu";
+import { NO_OUTPUT_TINT, outputTint } from "@/features/shared/StripParts";
 import { cn } from "@/lib/cn";
 import { Button } from "@/ui/Button";
-import { NumberField, Switch } from "@/ui/Field";
-import { Hint, Section } from "@/ui/Section";
-import { Segmented } from "@/ui/Segmented";
+import { NumberRow } from "@/ui/Field";
+import { Hint, Title } from "@/ui/Section";
+import { dashedClass } from "./SegmentsPanel";
 import type { SetupEditor } from "./useSetupLogic";
 
 const DRAG_TYPE = "application/x-ambilight-segment";
-const NO_OUTPUT = "none";
+const MAX_OUTPUTS = 32;
 
 function useDropTarget(onDropSegment: (id: string) => void) {
   const [active, setActive] = useState(false);
@@ -43,61 +43,51 @@ interface SegmentCardProps {
 
 function SegmentCard({ editor, segment, siblings }: SegmentCardProps) {
   const { draft, commit, pick, segment: selected } = editor;
-  const { active, handlers } = useDropTarget((id) => commit(moveSegment(draft, id, segment.outputId, segment.id)));
+  const { id, name, outputId } = segment;
+  const { active, handlers } = useDropTarget((dropped) => commit(moveSegment(draft, dropped, outputId, id)));
   const position = siblings.indexOf(segment);
-  const options = [
-    ...draft.outputs.map((output, index) => ({ value: output.id, text: `Ausg. ${index + 1}` })),
-    { value: NO_OUTPUT, text: "Keiner" },
+  const targets = [...draft.outputs.map((output) => output.id), null];
+  const next = targets[(targets.indexOf(outputId) + 1) % targets.length] ?? null;
+  const actions = [
+    { text: "Früher im Signal", icon: ChevronUp, off: position <= 0, run: () => shiftSegment(draft, id, -1) },
+    {
+      text: "Später im Signal",
+      icon: ChevronDown,
+      off: position === siblings.length - 1,
+      run: () => shiftSegment(draft, id, 1),
+    },
+    { text: "An den nächsten Ausgang", icon: ArrowLeftRight, off: false, run: () => moveSegment(draft, id, next) },
   ];
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the buttons inside do the same without dragging
     <div
       draggable
-      onDragStart={(event) => event.dataTransfer.setData(DRAG_TYPE, segment.id)}
+      onDragStart={(event) => event.dataTransfer.setData(DRAG_TYPE, id)}
       {...handlers}
       className={cn(
-        "flex cursor-grab flex-col gap-1.5 rounded-[3px] border border-edge bg-sheet p-1.5",
-        segment.id === selected?.id && "border-ink",
-        active && "border-white border-t-4",
+        "flex cursor-grab items-center gap-0.5 rounded-[20px] bg-card p-1.5 pl-3.5",
+        id === selected?.id && "bg-accent-wash inset-ring-2 inset-ring-accent",
+        active && "inset-ring-2 inset-ring-ink",
       )}
     >
-      <div className="flex items-center gap-1">
-        <GripVertical aria-hidden size={14} className="shrink-0 text-muted" />
+      <button type="button" onClick={() => pick(id)} className="min-h-10 min-w-0 flex-1 text-left">
+        <span className="wrap-anywhere block font-semibold">{name}</span>
+        <span className="block text-[13px] text-muted">{leds(presentCount(segment))}</span>
+      </button>
+      {actions.map(({ text, icon: Icon, off, run }) => (
         <Button
-          variant="ghost"
-          onClick={() => pick(segment.id)}
-          className="min-w-0 flex-1 flex-col items-start gap-0 whitespace-normal px-1.5 text-left"
-        >
-          <span className="wrap-anywhere text-ink">{segment.name}</span>
-          <span className="font-normal text-[12px] text-muted">
-            {leds(presentCount(segment))}, {directionText(segment.side, segment.reversed)}
-          </span>
-        </Button>
-        <Button
+          key={text}
           icon
           variant="ghost"
-          aria-label={`${segment.name} früher im Signal`}
-          disabled={position <= 0}
-          onClick={() => commit(shiftSegment(draft, segment.id, -1))}
+          className="h-10 w-9"
+          aria-label={`${name}: ${text}`}
+          title={text}
+          disabled={off}
+          onClick={() => commit(run())}
         >
-          <ArrowUp aria-hidden size={14} />
+          <Icon aria-hidden size={16} />
         </Button>
-        <Button
-          icon
-          variant="ghost"
-          aria-label={`${segment.name} später im Signal`}
-          disabled={position === siblings.length - 1}
-          onClick={() => commit(shiftSegment(draft, segment.id, 1))}
-        >
-          <ArrowDown aria-hidden size={14} />
-        </Button>
-      </div>
-      <Segmented
-        label={`Ausgang für ${segment.name}`}
-        options={options}
-        value={segment.outputId ?? NO_OUTPUT}
-        onChange={(id) => commit(moveSegment(draft, segment.id, id === NO_OUTPUT ? null : id))}
-      />
+      ))}
     </div>
   );
 }
@@ -115,53 +105,78 @@ function OutputCard({ editor, row }: { readonly editor: SetupEditor; readonly ro
       segments: draft.segments.map((s) => (s.outputId === output.id ? { ...s, outputId: null } : s)),
     });
   return (
-    <div {...handlers} className={cn(active && "bg-raised")}>
-      <Section>
-        <div className="flex items-center gap-2">
-          <h2 className="flex-1 font-semibold text-white">Ausgang {number}</h2>
-          <span className="num text-[12px]">{count > 0 ? `LED ${from}–${to}` : "frei"}</span>
-        </div>
-        <div className="flex items-end gap-2.5">
-          <NumberField
-            label="GPIO"
-            className="w-[76px]"
-            value={output.gpio}
-            min={0}
-            max={48}
-            onChange={(gpio) => change({ gpio })}
-          />
-          <div className="flex-1">
-            <Switch label="Umgekehrt" checked={output.reversed} onChange={(reversed) => change({ reversed })} />
-          </div>
-          <Button
-            icon
-            variant="ghost"
-            aria-label={`Ausgang ${number} entfernen`}
-            title="Ausgang entfernen"
-            onClick={remove}
-          >
-            <X aria-hidden size={14} />
-          </Button>
-        </div>
-        {output.reversed && (
-          <Hint>Das Kabel kommt am Ende mit der höchsten Nummer an. WLED dreht die Reihenfolge um.</Hint>
-        )}
-        {segments.length === 0 && (
-          <p className="rounded-[3px] border border-edge-strong border-dashed p-2.5 text-[12px] text-muted">
-            Segment hierher ziehen
-          </p>
-        )}
-        {segments.map((segment) => (
-          <SegmentCard key={segment.id} editor={editor} segment={segment} siblings={segments} />
-        ))}
-      </Section>
-    </div>
+    <section
+      {...handlers}
+      aria-label={`Ausgang ${number}`}
+      className={cn("flex flex-col gap-2 rounded-[20px]", active && "outline-2 outline-accent outline-offset-4")}
+    >
+      <div className="flex items-center gap-2.5">
+        <span aria-hidden className="size-3 rounded-full" style={{ background: outputTint(number - 1) }} />
+        <Title className="flex-1">Ausgang {number}</Title>
+        <span className="text-[13px] text-muted">{count > 0 ? `LED ${from}–${to}` : "frei"}</span>
+        <Button
+          icon
+          variant="ghost"
+          className="-mr-2 size-9 text-faint"
+          aria-label={`Ausgang ${number} entfernen`}
+          title="Ausgang entfernen"
+          onClick={remove}
+        >
+          <X aria-hidden size={16} />
+        </Button>
+      </div>
+      <div className="flex items-start gap-1.5">
+        <NumberRow
+          label="GPIO"
+          className="min-h-[42px] w-[100px] pr-3 pl-3 text-[12.5px]"
+          value={output.gpio}
+          min={0}
+          max={48}
+          onChange={(gpio) => change({ gpio })}
+        />
+        <Button
+          className="flex-1"
+          pressed={output.reversed}
+          title="Das Kabel kommt am Ende mit der höchsten Nummer an"
+          onClick={() => change({ reversed: !output.reversed })}
+        >
+          Umgekehrt
+        </Button>
+      </div>
+      {segments.length === 0 && (
+        <p className={cn(dashedClass, "rounded-[20px] p-3.5 text-[13px] text-muted")}>Noch kein Segment</p>
+      )}
+      {segments.map((segment) => (
+        <SegmentCard key={segment.id} editor={editor} segment={segment} siblings={segments} />
+      ))}
+    </section>
+  );
+}
+
+function LooseSegments({ editor }: { readonly editor: SetupEditor }) {
+  const { draft, commit } = editor;
+  const { active, handlers } = useDropTarget((id) => commit(moveSegment(draft, id, null)));
+  const loose = draft.segments.filter((segment) => !segment.outputId);
+  if (loose.length === 0) return null;
+  return (
+    <section
+      {...handlers}
+      aria-label="Ohne Ausgang"
+      className={cn("flex flex-col gap-2 rounded-[20px]", active && "outline-2 outline-accent outline-offset-4")}
+    >
+      <div className="flex items-center gap-2.5">
+        <span aria-hidden className="size-3 rounded-full" style={{ background: NO_OUTPUT_TINT }} />
+        <Title>Ohne Ausgang</Title>
+      </div>
+      {loose.map((segment) => (
+        <SegmentCard key={segment.id} editor={editor} segment={segment} siblings={loose} />
+      ))}
+    </section>
   );
 }
 
 export function WiringPanel({ editor }: { readonly editor: SetupEditor }) {
   const { draft, commit } = editor;
-  const loose = draft.segments.filter((segment) => !segment.outputId);
   const addOutput = () => {
     const used = draft.outputs.map((output) => output.gpio);
     let gpio = 16;
@@ -173,20 +188,17 @@ export function WiringPanel({ editor }: { readonly editor: SetupEditor }) {
       {outputRows(draft).map((row) => (
         <OutputCard key={row.output.id} editor={editor} row={row} />
       ))}
-      {loose.length > 0 && (
-        <Section title="Ohne Ausgang">
-          {loose.map((segment) => (
-            <SegmentCard key={segment.id} editor={editor} segment={segment} siblings={loose} />
-          ))}
-        </Section>
-      )}
-      <Section>
-        <Button disabled={draft.outputs.length >= 32} onClick={addOutput}>
-          Ausgang hinzufügen
-        </Button>
-        <Hint>Hier beschreibst du die Verkabelung nur. WLED ändert sich erst mit dem Abgleich.</Hint>
-      </Section>
-      <WledSection wled={editor.wled} />
+      <LooseSegments editor={editor} />
+      <Button
+        className={cn(dashedClass, "shrink-0")}
+        disabled={draft.outputs.length >= MAX_OUTPUTS}
+        onClick={addOutput}
+      >
+        <Plus aria-hidden size={16} />
+        Ausgang hinzufügen
+      </Button>
+      <Hint>Hier beschreibst du die Verkabelung nur. WLED ändert sich erst mit dem Abgleich.</Hint>
+      <WledCard wled={editor.wled} className="bg-card" buttonClass="bg-raised" />
     </>
   );
 }
