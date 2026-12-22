@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useToast } from "@/app/Toast";
 import { loadPicture, type Picture, type SceneId, scenePicture } from "./picture";
+import { useLivePicture } from "./useLivePicture";
 
-export type PictureSource = "scene" | "screenshot" | "none";
+export type PictureSource = "scene" | "screenshot" | "live" | "none";
 
 const STORAGE_KEY = "ambilight-studio-screenshot";
 
@@ -22,12 +23,14 @@ function store(url: string) {
   }
 }
 
-/** The picture behind the zones: a test scene or a screenshot, which stays in this browser. */
+/** The picture behind the zones: a test scene, a screenshot that stays in this browser, or live. */
 export function usePicture(screenRatio: number) {
   const toast = useToast();
   const [source, setSource] = useState<PictureSource>("scene");
   const [scene, setScene] = useState<SceneId>("rainbow");
   const [screenshot, setScreenshot] = useState<Picture | null>(null);
+
+  const live = useLivePicture(source === "live");
 
   useEffect(() => {
     const stored = readStored();
@@ -57,7 +60,8 @@ export function usePicture(screenRatio: number) {
 
   const picture = useMemo(() => {
     if (source === "none") return null;
+    if (source === "live") return live.picture;
     return source === "scene" ? scenePicture(scene) : screenshot;
-  }, [source, scene, screenshot]);
-  return { picture, source, setSource, scene, setScene, loadFile };
+  }, [source, scene, screenshot, live.picture]);
+  return { picture, live, source, setSource, scene, setScene, loadFile };
 }

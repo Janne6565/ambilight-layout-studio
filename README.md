@@ -6,12 +6,16 @@ to HyperHDR on a Raspberry Pi and is meant for one person in a home network. The
 - **Setup view:** describe what hangs on the wall: screen, strip segments with overhang, wiring to the outputs of the
   LED controller, missing and switched-off LEDs. After a rebuild, a review shows what happens to each layout.
 - **Editor:** compute layouts in three modes (precise, vibe, fixed zones), fine-tune zones with the mouse or by number,
-  check them against a test picture or screenshot, compare two of them.
+  check them against a test picture, a screenshot or the live picture from HyperHDR, compare two of them.
 - **Import and export:** reads and writes the LED array of HyperHDR. An imported layout keeps its exact numbers until
   you change something.
 
-The studio does not talk to HyperHDR or WLED yet. Layouts travel as JSON through the export dialog. Reading, backing up
-and activating layouts directly is the next step, followed by a live preview and a comparison with WLED.
+The live picture needs the HyperHDR administrator password once. The studio stores only the token it gets in return and
+fetches about two single pictures per second, only while somebody looks at them.
+
+Apart from that picture the studio does not talk to HyperHDR or WLED yet, and it never writes to them. Layouts travel as
+JSON through the export dialog. Reading, backing up and activating layouts directly is the next step, followed by a
+comparison with WLED.
 
 ## Install on a Raspberry Pi (64 bit)
 
@@ -33,6 +37,7 @@ Run `bash install.sh` again to update. If the new version does not answer, the s
 | `STUDIO_PUBLIC_URL` | `http://localhost:8097` | Address in the browser, also the base of the redirect URI |
 | `STUDIO_ADDR` | `:8097` | Listen address |
 | `STUDIO_DATA_DIR` | `~/.local/share/ambilight-studio` | Layouts, daily snapshots, session key |
+| `STUDIO_HYPERHDR_URL` | `http://127.0.0.1:8090` | HyperHDR, for the live picture |
 | `STUDIO_AUTH_MODE` | `oidc` | `none` turns the login off and only works on a loopback address |
 | `STUDIO_OIDC_ISSUER` | | Issuer URL of the OpenID Connect provider |
 | `STUDIO_OIDC_CLIENT_ID` | `ambilight-studio` | Public client, authorization code flow with PKCE |

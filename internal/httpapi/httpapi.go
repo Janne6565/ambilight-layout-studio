@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/Janne6565/ambilight-layout-studio/internal/auth"
+	"github.com/Janne6565/ambilight-layout-studio/internal/hyperhdr"
 	"github.com/Janne6565/ambilight-layout-studio/internal/store"
 )
 
@@ -21,15 +22,16 @@ const contentSecurityPolicy = "default-src 'self'; img-src 'self' data: blob:; s
 
 // Server wires the endpoints together.
 type Server struct {
-	store   *store.Store
-	auth    *auth.Authenticator
-	assets  fs.FS
-	version string
+	store    *store.Store
+	auth     *auth.Authenticator
+	hyperhdr *hyperhdr.Client
+	assets   fs.FS
+	version  string
 }
 
 // New creates the server. assets is the built web app.
-func New(store *store.Store, auth *auth.Authenticator, assets fs.FS, version string) *Server {
-	return &Server{store: store, auth: auth, assets: assets, version: version}
+func New(store *store.Store, auth *auth.Authenticator, hyperhdr *hyperhdr.Client, assets fs.FS, version string) *Server {
+	return &Server{store: store, auth: auth, hyperhdr: hyperhdr, assets: assets, version: version}
 }
 
 // Handler returns the complete HTTP handler.
@@ -40,6 +42,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/session", s.session)
 	mux.HandleFunc("GET /api/workspace", s.protected(s.getWorkspace))
 	mux.HandleFunc("PUT /api/workspace", s.protected(s.putWorkspace))
+	mux.HandleFunc("GET /api/hyperhdr/frame", s.protected(s.hyperhdrFrame))
+	mux.HandleFunc("POST /api/hyperhdr/login", s.protected(s.hyperhdrLogin))
 	mux.HandleFunc("GET /api/", func(w http.ResponseWriter, _ *http.Request) { problem(w, http.StatusNotFound, "Nicht gefunden.") })
 	mux.HandleFunc("GET /", s.app)
 	// Cookies ignore the port, so another service on the Pi counts as the same site. Comparing the

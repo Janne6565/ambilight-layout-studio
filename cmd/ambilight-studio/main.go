@@ -15,6 +15,7 @@ import (
 	"github.com/Janne6565/ambilight-layout-studio/internal/auth"
 	"github.com/Janne6565/ambilight-layout-studio/internal/config"
 	"github.com/Janne6565/ambilight-layout-studio/internal/httpapi"
+	"github.com/Janne6565/ambilight-layout-studio/internal/hyperhdr"
 	"github.com/Janne6565/ambilight-layout-studio/internal/store"
 	"github.com/Janne6565/ambilight-layout-studio/web"
 )
@@ -63,7 +64,7 @@ func serve() error {
 	}
 	server := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.New(storage, authenticator, assets, version).Handler(),
+		Handler:           httpapi.New(storage, authenticator, hyperhdr.New(cfg.HyperHDRURL, cfg.DataDir), assets, version).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

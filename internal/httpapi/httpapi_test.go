@@ -20,6 +20,7 @@ import (
 
 	"github.com/Janne6565/ambilight-layout-studio/internal/auth"
 	"github.com/Janne6565/ambilight-layout-studio/internal/config"
+	"github.com/Janne6565/ambilight-layout-studio/internal/hyperhdr"
 	"github.com/Janne6565/ambilight-layout-studio/internal/store"
 )
 
@@ -109,7 +110,7 @@ func newStudio(t *testing.T, issuer string) *studio {
 		t.Fatal(err)
 	}
 	assets := fstest.MapFS{"index.html": {Data: []byte("app")}, "assets/a.js": {Data: []byte("js")}}
-	server.Config.Handler = New(storage, authenticator, assets, "test").Handler()
+	server.Config.Handler = New(storage, authenticator, hyperhdr.New(publicURL, dataDir), assets, "test").Handler()
 	server.Start()
 	t.Cleanup(server.Close)
 	jar, _ := cookiejar.New(nil)
@@ -201,6 +202,17 @@ func TestWritesNeedTheOwnOrigin(t *testing.T) {
 	}
 	if status := studio.put(t, `{"nope":1}`, studio.URL); status != http.StatusBadRequest {
 		t.Fatalf("expected 400 for an unknown field, got %d", status)
+	}
+}
+
+func TestLivePictureNeedsBothLogins(t *testing.T) {
+	studio := newStudio(t, newProvider(t, group).URL)
+	if response, _ := studio.get(t, "/api/hyperhdr/frame"); response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 before the login, got %d", response.StatusCode)
+	}
+	studio.get(t, "/auth/login")
+	if response, body := studio.get(t, "/api/hyperhdr/frame"); response.StatusCode != http.StatusConflict || !strings.Contains(body, `"login"`) {
+		t.Fatalf("expected 409, got %d %s", response.StatusCode, body)
 	}
 }
 

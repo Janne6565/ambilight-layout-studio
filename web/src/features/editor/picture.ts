@@ -159,3 +159,20 @@ export async function loadPicture(url: string): Promise<{ picture: Picture; rati
   const picture = toPicture(small, shown.canvas.toDataURL("image/jpeg", 0.8));
   return { picture, ratio: image.naturalWidth / image.naturalHeight };
 }
+
+/** Turns a JPEG into a picture. Its URL has to be revoked when it is no longer shown. */
+export async function decodeFrame(blob: Blob): Promise<Picture> {
+  const url = URL.createObjectURL(blob);
+  try {
+    const image = new Image();
+    image.src = url;
+    // Decoded up front, so that swapping pictures does not flicker.
+    await image.decode();
+    const small = createContext(WIDTH, HEIGHT);
+    small.drawImage(image, 0, 0, WIDTH, HEIGHT);
+    return toPicture(small, url);
+  } catch (error) {
+    URL.revokeObjectURL(url);
+    throw error;
+  }
+}

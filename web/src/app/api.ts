@@ -11,22 +11,29 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly code?: string,
   ) {
     super(message);
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function send(path: string, init?: RequestInit): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(path, init);
-  } catch {
+  } catch (error) {
+    if (init?.signal?.aborted) throw error;
     throw new ApiError(0, "Der Dienst auf dem Pi antwortet nicht.");
   }
   if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as { error?: string };
-    throw new ApiError(response.status, body.error ?? `Unerwartete Antwort (${response.status}).`);
+    const body = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
+    throw new ApiError(response.status, body.error ?? `Unerwartete Antwort (${response.status}).`, body.code);
   }
+  return response;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await send(path, init);
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
@@ -44,4 +51,14 @@ export const putWorkspace = (workspace: Workspace) =>
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(workspace),
+  });
+
+/** HyperHDR's current picture as JPEG. */
+export const getLiveFrame = async (signal: AbortSignal) => (await send("/api/hyperhdr/frame", { signal })).blob();
+
+export const loginToHyperHdr = (password: string) =>
+  request<void>("/api/hyperhdr/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
   });

@@ -1,0 +1,193 @@
+package hyperhdr
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+const (
+	password = "correct-password"
+	token    = "a-user-token-that-is-longer-than-36-characters"
+)
+
+// fakeHyperHDR behaves like version 22: a login grants access to the stream, which then sends without pause.
+type fakeHyperHDR struct {
+	signal      atomic.Bool
+	streaming   atomic.Int32
+	connections atomic.Int32
+	attempts    atomic.Int32
+}
+
+func (f *fakeHyperHDR) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	conn, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		return
+	}
+	f.connections.Add(1)
+	defer f.connections.Add(-1)
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	admin := false
+	stop := func() {}
+	defer func() { stop() }()
+	for {
+		_, data, err := conn.Read(ctx)
+		if err != nil {
+			return
+		}
+		var m struct {
+			Subcommand, Password, Token string
+			Tan                         int
+		}
+		_ = json.Unmarshal(data, &m)
+		answer := map[string]any{"tan": m.Tan, "success": true}
+		switch m.Subcommand {
+		case "login":
+			f.attempts.Add(1)
+			admin = m.Password == password || m.Token == token
+			answer["success"] = admin
+			if m.Password == "blocked-password" {
+				answer["error"] = "Too many login attempts detected. Please restart HyperHDR."
+			}
+			answer["info"] = map[string]string{"token": token}
+		case "imagestream-start":
+			answer["success"] = admin
+			if admin && f.signal.Load() {
+				streamCtx, end := context.WithCancel(ctx)
+				done := make(chan struct{})
+				f.streaming.Add(1)
+				go func() {
+					defer close(done)
+					defer f.streaming.Add(-1)
+					for streamCtx.Err() == nil {
+						_ = conn.Write(ctx, websocket.MessageBinary, append([]byte{0xff, 0xd8}, "picture"...))
+						time.Sleep(time.Millisecond)
+					}
+				}()
+				stop = func() { end(); <-done }
+			}
+		case "imagestream-stop":
+			stop()
+		}
+		body, _ := json.Marshal(answer)
+		if conn.Write(ctx, websocket.MessageText, body) != nil {
+			return
+		}
+	}
+}
+
+func start(t *testing.T) (*fakeHyperHDR, *Client) {
+	t.Helper()
+	fake := &fakeHyperHDR{}
+	fake.signal.Store(true)
+	server := httptest.NewServer(fake)
+	t.Cleanup(server.Close)
+	base, _ := url.Parse(server.URL)
+	return fake, New(base, t.TempDir())
+}
+
+func TestFrameNeedsLogin(t *testing.T) {
+	fake, client := start(t)
+	if _, err := client.Frame(t.Context()); !errors.Is(err, ErrLogin) {
+		t.Fatalf("expected ErrLogin, got %v", err)
+	}
+	if fake.attempts.Load() != 0 {
+		t.Fatal("tried to log in without a token")
+	}
+}
+
+func TestLoginStoresOnlyTheToken(t *testing.T) {
+	_, client := start(t)
+	if err := client.Login(t.Context(), password); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(client.tokenPath)
+	if string(data) != token {
+		t.Fatalf("stored %q", data)
+	}
+	if info, _ := os.Stat(client.tokenPath); info.Mode().Perm() != 0o600 {
+		t.Fatalf("token file has mode %v", info.Mode())
+	}
+}
+
+func TestWrongPasswordIsTriedOnce(t *testing.T) {
+	fake, client := start(t)
+	if err := client.Login(t.Context(), "wrong-password"); !errors.Is(err, ErrPassword) {
+		t.Fatalf("expected ErrPassword, got %v", err)
+	}
+	if fake.attempts.Load() != 1 {
+		t.Fatalf("%d attempts", fake.attempts.Load())
+	}
+	if err := client.Login(t.Context(), "blocked-password"); !errors.Is(err, ErrBlocked) {
+		t.Fatalf("expected ErrBlocked, got %v", err)
+	}
+}
+
+func TestFrameStopsTheStreamAndReusesTheConnection(t *testing.T) {
+	fake, client := start(t)
+	if err := client.Login(t.Context(), password); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		client.frameAt = time.Time{}
+		frame, err := client.Frame(t.Context())
+		if err != nil || !bytes.HasSuffix(frame, []byte("picture")) {
+			t.Fatalf("frame %q, %v", frame, err)
+		}
+		if fake.streaming.Load() != 0 {
+			t.Fatal("the stream keeps running")
+		}
+	}
+	if fake.attempts.Load() != 2 {
+		t.Fatalf("%d logins, expected the password and one token", fake.attempts.Load())
+	}
+}
+
+func TestFrameWithoutSignal(t *testing.T) {
+	fake, client := start(t)
+	if err := client.Login(t.Context(), password); err != nil {
+		t.Fatal(err)
+	}
+	fake.signal.Store(false)
+	if _, err := client.Frame(t.Context()); !errors.Is(err, ErrNoSignal) {
+		t.Fatalf("expected ErrNoSignal, got %v", err)
+	}
+	fake.signal.Store(true)
+	if _, err := client.Frame(t.Context()); err != nil {
+		t.Fatalf("no recovery: %v", err)
+	}
+}
+
+func TestInvalidTokenIsForgotten(t *testing.T) {
+	fake, client := start(t)
+	if err := os.WriteFile(client.tokenPath, []byte(strings.Repeat("x", 40)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		if _, err := client.Frame(t.Context()); !errors.Is(err, ErrLogin) {
+			t.Fatalf("expected ErrLogin, got %v", err)
+		}
+	}
+	if fake.attempts.Load() != 1 {
+		t.Fatalf("presented the invalid token %d times", fake.attempts.Load())
+	}
+}
+
+func TestUnreachable(t *testing.T) {
+	base, _ := url.Parse("http://127.0.0.1:1")
+	if err := New(base, t.TempDir()).Login(t.Context(), password); !errors.Is(err, ErrUnreachable) {
+		t.Fatalf("expected ErrUnreachable, got %v", err)
+	}
+}

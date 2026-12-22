@@ -7,6 +7,7 @@ import type { Editor, NumberMode } from "./useEditorLogic";
 const SOURCES = [
   { value: "scene", text: "Testbild" },
   { value: "screenshot", text: "Screenshot" },
+  { value: "live", text: "Live" },
   { value: "none", text: "Ohne Bild" },
 ] as const;
 
@@ -29,6 +30,16 @@ export function EditorToolbar({ editor }: { readonly editor: Editor }) {
           <FileButton accept="image/*" onPick={(file) => void picture.loadFile(file)}>
             Screenshot laden
           </FileButton>
+        )}
+        {picture.source === "live" && (
+          <Button
+            pressed={picture.live.paused}
+            disabled={!picture.picture}
+            title="Hält das aktuelle Bild fest"
+            onClick={() => picture.live.setPaused(!picture.live.paused)}
+          >
+            Standbild
+          </Button>
         )}
         {picture.source !== "none" && (
           <label className="flex items-center gap-1.5 text-[12px] text-muted">

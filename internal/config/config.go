@@ -26,6 +26,7 @@ type Config struct {
 	Addr         string
 	PublicURL    *url.URL
 	DataDir      string
+	HyperHDRURL  *url.URL
 	AuthMode     AuthMode
 	OIDCIssuer   string
 	OIDCClientID string
@@ -45,6 +46,10 @@ func Load() (Config, error) {
 		OIDCIssuer:   env("STUDIO_OIDC_ISSUER", ""),
 		OIDCClientID: env("STUDIO_OIDC_CLIENT_ID", "ambilight-studio"),
 		OIDCGroup:    env("STUDIO_OIDC_GROUP", "ambilight-studio-users"),
+	}
+	cfg.HyperHDRURL, err = readURL("STUDIO_HYPERHDR_URL", "http://127.0.0.1:8090")
+	if err != nil {
+		return Config{}, err
 	}
 	cfg.PublicURL, err = PublicURL()
 	if err != nil {
@@ -79,11 +84,13 @@ func DataDir() (string, error) {
 }
 
 // PublicURL returns the address people open in the browser.
-func PublicURL() (*url.URL, error) {
-	raw := env("STUDIO_PUBLIC_URL", "http://localhost:8097")
+func PublicURL() (*url.URL, error) { return readURL("STUDIO_PUBLIC_URL", "http://localhost:8097") }
+
+func readURL(key, fallback string) (*url.URL, error) {
+	raw := env(key, fallback)
 	parsed, err := url.Parse(strings.TrimRight(raw, "/"))
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Path != "" {
-		return nil, fmt.Errorf("STUDIO_PUBLIC_URL %q must look like http://host:port", raw)
+		return nil, fmt.Errorf("%s %q must look like http://host:port", key, raw)
 	}
 	return parsed, nil
 }

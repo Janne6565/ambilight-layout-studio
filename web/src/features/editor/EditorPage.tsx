@@ -12,6 +12,7 @@ import { ExportDialog } from "./ExportDialog";
 import { GeneratorPanel } from "./GeneratorPanel";
 import { ImportDialog } from "./ImportDialog";
 import { LibraryPanel } from "./LibraryPanel";
+import { LiveStatus } from "./LiveLogin";
 import { SelectionPanel } from "./SelectionPanel";
 import { type Editor, useEditorLogic } from "./useEditorLogic";
 
@@ -32,6 +33,7 @@ function Workbench({ editor }: { readonly editor: Editor }) {
     // biome-ignore lint/a11y/noStaticElementInteractions: dropping a file is a shortcut for the button
     <div className="flex min-h-0 flex-1 flex-col" onDragOver={(event) => event.preventDefault()} onDrop={drop}>
       <EditorToolbar editor={editor} />
+      <LiveStatus editor={editor} />
       <EditorCanvas editor={editor} />
       <div className="flex flex-col gap-1.5 border-line border-t bg-panel px-4 pt-2.5 pb-3">
         <div className="flex min-h-[18px] justify-between gap-3">
