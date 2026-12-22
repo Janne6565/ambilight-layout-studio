@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -189,5 +190,29 @@ func TestUnreachable(t *testing.T) {
 	base, _ := url.Parse("http://127.0.0.1:1")
 	if err := New(base, t.TempDir()).Login(t.Context(), password); !errors.Is(err, ErrUnreachable) {
 		t.Fatalf("expected ErrUnreachable, got %v", err)
+	}
+}
+
+func TestHandshakeSpellsTheKeyHeaderLikeHyperHDR(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = listener.Close() }()
+	request := make(chan string, 1)
+	go func() {
+		conn, err := listener.Accept()
+		if err != nil {
+			return
+		}
+		defer func() { _ = conn.Close() }()
+		buffer := make([]byte, 4096)
+		n, _ := conn.Read(buffer)
+		request <- string(buffer[:n])
+	}()
+	base, _ := url.Parse("http://" + listener.Addr().String())
+	_ = New(base, t.TempDir()).Login(t.Context(), password)
+	if got := <-request; !strings.Contains(got, "\r\nSec-WebSocket-Key: ") {
+		t.Fatalf("HyperHDR would not find the key in:\n%s", got)
 	}
 }

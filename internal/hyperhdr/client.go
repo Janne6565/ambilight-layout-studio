@@ -194,7 +194,7 @@ func (c *Client) connect(ctx context.Context) error {
 }
 
 func (c *Client) dial(ctx context.Context) error {
-	client := &http.Client{Timeout: callTimeout}
+	client := &http.Client{Timeout: callTimeout, Transport: exactKeyHeader{http.DefaultTransport}}
 	conn, _, err := websocket.Dial(ctx, c.url, &websocket.DialOptions{HTTPClient: client})
 	if err != nil {
 		return unreachable(err)
@@ -210,6 +210,19 @@ func (c *Client) dial(ctx context.Context) error {
 		}
 	})
 	return nil
+}
+
+// exactKeyHeader spells the key header the way HyperHDR looks it up. Go would send "Sec-Websocket-Key",
+// which HyperHDR does not find, so its handshake would answer to an empty key.
+type exactKeyHeader struct{ next http.RoundTripper }
+
+func (t exactKeyHeader) RoundTrip(r *http.Request) (*http.Response, error) {
+	const name = "Sec-WebSocket-Key"
+	r = r.Clone(r.Context())
+	key := r.Header.Get(name)
+	r.Header.Del(name)
+	r.Header[name] = []string{key}
+	return t.next.RoundTrip(r)
 }
 
 func (c *Client) close() {
