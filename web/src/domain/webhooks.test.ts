@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { compileLayout } from "./layout";
-import { homeAssistantConfig, newWebhookToken, withCompiledWebhooks } from "./webhooks";
+import { homeAssistantConfig, homeAssistantOrigin, newWebhookToken, withCompiledWebhooks } from "./webhooks";
 import { createWorkspace } from "./workspace";
 
 const TOKEN = "a".repeat(64);
@@ -22,6 +22,11 @@ it("sends the finished zones only for layouts with a webhook", () => {
 it("creates tokens the server accepts", () => {
   expect(newWebhookToken()).toMatch(/^[0-9a-f]{64}$/);
   expect(newWebhookToken()).not.toBe(newWebhookToken());
+});
+
+it("avoids names that Home Assistant cannot resolve", () => {
+  expect(homeAssistantOrigin("http://raspberrypi.local:8097")).toBe("http://127.0.0.1:8097");
+  expect(homeAssistantOrigin("https://studio.example.org")).toBe("https://studio.example.org");
 });
 
 it("writes valid and unique names for Home Assistant", () => {

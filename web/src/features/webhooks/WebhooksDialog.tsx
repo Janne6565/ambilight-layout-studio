@@ -1,7 +1,7 @@
 import { Copy } from "lucide-react";
 import { useStudio } from "@/app/StudioProvider";
 import { useCopy } from "@/app/useCopy";
-import { homeAssistantConfig, newWebhookToken } from "@/domain/webhooks";
+import { homeAssistantConfig, homeAssistantOrigin, newWebhookToken } from "@/domain/webhooks";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { inputClass, Label, Switch, textAreaClass } from "@/ui/Field";
@@ -10,22 +10,30 @@ import { Hint } from "@/ui/Section";
 function useWebhooksLogic() {
   const { workspace, layouts, save, saving } = useStudio();
   const { webhooks } = workspace;
+  const { origin } = globalThis.location;
+  const internal = homeAssistantOrigin(origin);
   const rows = layouts.map(({ id, name }) => {
     const token = webhooks[id];
-    return { id, name: name || "Ohne Namen", url: token ? `${globalThis.location.origin}/hook/${token}` : null };
+    return { id, name: name || "Ohne Namen", url: token ? `${origin}/hook/${token}` : null };
   });
   const toggle = (id: string, on: boolean) => {
     const { [id]: _, ...rest } = webhooks;
     const next = on ? { ...rest, [id]: newWebhookToken() } : rest;
     void save({ ...workspace, webhooks: next }, on ? "Webhook angelegt." : "Webhook gelöscht.");
   };
-  const active = rows.flatMap(({ name, url }) => (url ? [{ name, url }] : []));
-  return { rows, toggle, saving, config: active.length > 0 ? homeAssistantConfig(active) : null };
+  const active = rows.flatMap(({ name, url }) => (url ? [{ name, url: url.replace(origin, internal) }] : []));
+  return {
+    rows,
+    toggle,
+    saving,
+    config: active.length > 0 ? homeAssistantConfig(active) : null,
+    isLocal: internal !== origin,
+  };
 }
 
 /** Secret addresses with which home automation can switch layouts. */
 export function WebhooksDialog({ onClose }: { readonly onClose: () => void }) {
-  const { rows, toggle, saving, config } = useWebhooksLogic();
+  const { rows, toggle, saving, config, isLocal } = useWebhooksLogic();
   const copy = useCopy();
   return (
     <Dialog title="Webhooks" onClose={onClose}>
@@ -69,6 +77,12 @@ export function WebhooksDialog({ onClose }: { readonly onClose: () => void }) {
           <Label text="Für die configuration.yaml von Home Assistant">
             <textarea readOnly value={config} spellCheck={false} rows={9} className={textAreaClass} />
           </Label>
+          {isLocal && (
+            <Hint>
+              Gilt, wenn Home Assistant auf demselben Pi läuft. Auf einem anderen Gerät ersetzt du 127.0.0.1 durch die
+              IP-Adresse des Pi.
+            </Hint>
+          )}
           <Button variant="primary" size="large" onClick={() => void copy(config, "Konfiguration kopiert.")}>
             Konfiguration kopieren
           </Button>

@@ -41,6 +41,16 @@ const slug = (name: string) =>
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_|_$/g, "") || "layout";
 
+/**
+ * Where Home Assistant finds the studio. In its container, .local names do not resolve, but both usually
+ * run on the same Pi.
+ */
+export function homeAssistantOrigin(origin: string): string {
+  const url = new URL(origin);
+  if (url.hostname.endsWith(".local")) url.hostname = "127.0.0.1";
+  return url.origin;
+}
+
 /** rest_command entries for Home Assistant's configuration.yaml. */
 export function homeAssistantConfig(webhooks: readonly NamedWebhook[]): string {
   const used = new Set<string>();
